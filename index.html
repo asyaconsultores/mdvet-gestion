@@ -420,7 +420,7 @@ async function vInicio(el){
   let html = `<h1>Hola${S.perfil.nombre?', '+esc(S.perfil.nombre.split(' ')[0]):''}</h1><p class="sub">${new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>`;
   if (canWrite()) html += `<div class="row" style="margin-bottom:16px">
     <button class="btn pri" data-n="ingreso">+ Ingreso</button><button class="btn" data-n="egreso">− Egreso</button>
-    <button class="btn" data-n="transferencia">⇄ Transferencia</button><button class="btn" id="arq">Arqueo de caja</button>
+    <button class="btn" data-n="transferencia">⇄ Transferencia</button><button class="btn" id="arq">Arqueo de caja</button>${isAdmin()?'<button class="btn" id="liqp">💳 Liquidación tarjeta</button>':''}
     <a class="btn" href="#/facturar">Facturar</a></div>`;
   html += `<h2>Saldos ${S.rol==='mostrador'?'de caja':''}</h2><div class="grid g4" style="margin-bottom:22px">`;
   for (const u of S.unidades) { const ss = porU[u.id]; if (!ss) continue;
@@ -447,6 +447,7 @@ async function vInicio(el){
   el.innerHTML = html;
   $$('[data-n]', el).forEach(b => b.onclick = () => movForm({ tipo:b.dataset.n }, route));
   if ($('#arq', el)) $('#arq', el).onclick = () => arqueo(saldos.filter(s=>s.tipo==='caja'));
+  if ($('#liqp', el)) $('#liqp', el).onclick = () => { const p = S.cuentas.find(c=>c.tipo==='posnet'&&c.activa); p ? liquidacionPosnet(p, route) : toast('No hay cuenta de posnet', true); };
 }
 
 function arqueo(cajas){
@@ -1110,24 +1111,30 @@ function catExtracto(e){
   return cat('Comisiones posnet y bancarias');
 }
 function liquidacionPosnet(c, onDone){
-  const f = (id,l) => `<label class="f">${l}<input id="${id}" inputmode="decimal" style="text-align:right" placeholder="0,00"></label>`;
-  const m = modal('Liquidación posnet', `<p class="sub" style="margin:0">Cargá los datos de la liquidación (Payway / Fiserv / Mercado Pago, etc.). Se registran los gastos y retenciones y se transfiere el neto al banco.</p>
+  const f = (id,l,h='') => `<label class="f">${l}<input id="${id}" inputmode="decimal" style="text-align:right" placeholder="0,00">${h?`<small class="mut" style="font-weight:500">${h}</small>`:''}</label>`;
+  const m = modal('Liquidación de tarjeta / posnet', `<p class="sub" style="margin:0">Copiá los importes de la liquidación (Payway, Fiserv, Mercado Pago, etc.). Se registran los gastos, el IVA y las retenciones, y se transfiere el neto al banco. "Posnet a acreditar" baja por el importe bruto liquidado.</p>
     <div class="grid g2"><label class="f">Fecha de acreditación<input type="date" id="fe" value="${hoy()}"></label><label class="f">Banco donde acredita<select id="bco">${optsCuentas(c.unidad_id,null,['banco'])}</select></label>
-    ${f('bruto','Importe bruto liquidado')}${f('com','Arancel / comisión + IVA')}${f('fin','Costo financiero (cuotas)')}${f('riva','Retención IVA')}${f('rgan','Retención Ganancias')}${f('riibb','Retención IIBB (SIRTAC)')}${f('otros','Otros descuentos')}
-    <label class="f">Neto acreditado<input id="neto" readonly style="text-align:right;font-weight:800"></label><label class="f">Referencia / Nº liquidación<input id="ref"></label></div>`, { footer:'<button class="btn pri" id="g">Registrar</button>' });
-  const ks = ['com','fin','riva','rgan','riibb','otros'];
-  const neto = () => r2(parseNum($('#bruto',m).value) - ks.reduce((a,k)=>a+parseNum($('#'+k,m).value),0));
-  $$('input',m).forEach(i=>i.oninput=()=>$('#neto',m).value = nf.format(neto()));
+    ${f('bruto','Importe bruto liquidado (ventas)','La suma de los cupones que incluye la liquidación')}<label class="f">Referencia / Nº de liquidación<input id="ref"></label></div>
+    <h2 style="margin:6px 0 0">Gastos (sin IVA)</h2><div class="grid g3">${f('com','Arancel / comisión')}${f('fin','Costo financiero (cuotas)')}${f('otros','Otros cargos')}</div>
+    <h2 style="margin:6px 0 0">Impuestos</h2><div class="grid g3">${f('iva','IVA sobre arancel y costos','Crédito fiscal')}${f('riva','Retención / percepción IVA')}${f('rgan','Retención Ganancias')}${f('riibb','Retención IIBB (SIRTAC)')}${f('sell','Impuesto de sellos / otros impuestos')}</div>
+    <div class="row" style="justify-content:space-between;background:var(--pri-soft);padding:10px 12px;border-radius:9px"><b>Neto que se acredita en el banco</b><b class="num" id="neto" style="font-size:18px">$ 0,00</b></div>
+    <div class="mut" style="font-size:12.5px">Compará este neto con lo acreditado en el banco: si coincide, la liquidación está bien cargada.</div>`, { wide:true, footer:'<button class="btn pri" id="g">Registrar liquidación</button>' });
+  const ks = ['com','fin','otros','iva','riva','rgan','riibb','sell'], v = k => r2(parseNum($('#'+k,m).value));
+  const neto = () => r2(v('bruto') - ks.reduce((a,k)=>a+v(k),0));
+  $$('input',m).forEach(i=>i.oninput=()=>{ const n = neto(); $('#neto',m).textContent = money(n); $('#neto',m).className = 'num ' + (n<0?'neg':''); });
   $('#g',m).onclick = async () => {
-    const fecha = $('#fe',m).value, ref = $('#ref',m).value, n = neto(); if (!(parseNum($('#bruto',m).value)>0) || n<0) return toast('Revisá los importes', true);
-    const cat = nom => S.categorias.find(x=>x.nombre===nom)?.id;
-    const base = { fecha, unidad_id:c.unidad_id, cuenta_id:c.id, tipo:'egreso' }, rows = [];
-    const gastos = r2(parseNum($('#com',m).value) + parseNum($('#fin',m).value) + parseNum($('#otros',m).value));
-    if (gastos) rows.push({ ...base, categoria_id:cat('Comisiones posnet y bancarias'), monto:gastos, descripcion:`Liquidación posnet ${ref} - aranceles y costos` });
-    const ret = r2(parseNum($('#riva',m).value) + parseNum($('#rgan',m).value) + parseNum($('#riibb',m).value));
-    if (ret) rows.push({ ...base, categoria_id:cat('Retenciones y percepciones sufridas'), monto:ret, descripcion:`Liquidación posnet ${ref} - ret. IVA ${$('#riva',m).value||0} / Gcias ${$('#rgan',m).value||0} / IIBB ${$('#riibb',m).value||0}` });
-    if (n > 0) rows.push({ fecha, unidad_id:c.unidad_id, tipo:'transferencia', cuenta_id:c.id, cuenta_destino_id:Number($('#bco',m).value), monto:n, descripcion:`Acreditación posnet ${ref}` });
-    const { error } = await sb.from('movimientos').insert(rows); if (error) return fail(error); m.close(); toast('Liquidación registrada'); onDone?.();
+    const fecha = $('#fe',m).value, ref = $('#ref',m).value.trim(), n = neto(); if (!(v('bruto')>0) || n<0) return toast('Revisá los importes: el neto no puede ser negativo', true);
+    const cat = nom => S.categorias.find(x=>x.nombre===nom)?.id, base = { fecha, unidad_id:c.unidad_id, cuenta_id:c.id, tipo:'egreso' }, R = `Liquidación ${ref||fdate(fecha)}`;
+    const rows = [
+      [r2(v('com')+v('fin')+v('otros')), 'Comisiones posnet y bancarias', `${R} - arancel y costos`],
+      [v('iva'), 'IVA crédito fiscal (liquidaciones tarjeta/banco)', `${R} - IVA arancel`],
+      [v('riva'), 'Retenciones IVA sufridas', `${R} - retención IVA`],
+      [v('rgan'), 'Retenciones Ganancias sufridas', `${R} - retención Ganancias`],
+      [v('riibb'), 'Retenciones IIBB sufridas (SIRTAC)', `${R} - retención IIBB SIRTAC`],
+      [v('sell'), 'Impuestos y tasas', `${R} - sellos/otros impuestos`],
+    ].filter(([imp])=>imp>0).map(([monto,nom,descripcion])=>({ ...base, monto, categoria_id:cat(nom) || cat('Retenciones y percepciones sufridas'), descripcion }));
+    if (n > 0) rows.push({ fecha, unidad_id:c.unidad_id, tipo:'transferencia', cuenta_id:c.id, cuenta_destino_id:Number($('#bco',m).value), monto:n, descripcion:`${R} - acreditación neta` });
+    const { error } = await sb.from('movimientos').insert(rows); if (error) return fail(error); m.close(); toast(`Liquidación registrada: ${money(n)} al banco`); onDone?.();
   };
 }
 async function importarExtracto(file, cuentaId, onDone){
@@ -1243,6 +1250,9 @@ async function vResultados(el){
   const debito = r2(soc.filter(c=>c.clase==='venta').reduce((a,c)=>a+sg(c)*ivaDe(c),0));
   const socCompras = soc.filter(c=>c.clase==='compra');
   const credito = r2(socCompras.filter(c=>LETRA[c.tipo_cbte]==='A').reduce((a,c)=>a+sg(c)*ivaDe(c),0));
+  const movCat = nom => r2((movs||[]).filter(m=>m.unidad_id==='SOC' && m.tipo==='egreso' && M.cat[m.categoria_id]?.nombre===nom).reduce((a,m)=>a+Number(m.monto),0));
+  const ivaLiq = movCat('IVA crédito fiscal (liquidaciones tarjeta/banco)'), retIva = movCat('Retenciones IVA sufridas');
+  const retGan = movCat('Retenciones Ganancias sufridas'), retIibb = r2(movCat('Retenciones IIBB sufridas (SIRTAC)') + movCat('Retenciones SIRCREB (IIBB)'));
   const percIva = r2(socCompras.reduce((a,c)=>a+sg(c)*Number(c.perc_iva),0)), percIibb = r2(socCompras.reduce((a,c)=>a+sg(c)*Number(c.perc_iibb),0));
   const netoSoc = dev ? R.SOC.resultado : r2(R.SOC.resultado - debito + credito + percIva + percIibb);
   const retiros = U.reduce((a,u)=>a+Object.entries(R[u].noResultado).filter(([id])=>M.cat[id]?.nombre==='Retiro de socios').reduce((x,[,v])=>x+v,0),0);
@@ -1265,8 +1275,9 @@ async function vResultados(el){
     </tbody></table></div>
     <div class="grid g3" style="margin-bottom:14px">
       <div class="card"><h2>Sociedad · IVA del período</h2>
-        ${[['Débito fiscal (ventas)',debito],['Crédito fiscal (compras A)',credito],['Percepciones IVA',percIva],['Percepciones IIBB',percIibb]].map(([k,v])=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span class="mut">${k}</span><span class="num">${money(v)}</span></div>`).join('')}
-        <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Saldo técnico IVA</b><b class="num ${debito-credito>0?'neg':'pos'}">${money(debito-credito)}</b></div>
+        ${[['Débito fiscal (ventas)',debito],['Crédito fiscal (compras A)',credito],['Crédito fiscal (liquidaciones tarjeta/banco)',ivaLiq],['Percepciones IVA (compras)',percIva],['Retenciones IVA sufridas',retIva],['Retenciones Ganancias sufridas',retGan],['Percepciones IIBB (compras)',percIibb],['Retenciones IIBB (SIRTAC/SIRCREB)',retIibb]].map(([k,v])=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span class="mut">${k}</span><span class="num">${money(v)}</span></div>`).join('')}
+        <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Saldo técnico IVA</b><b class="num ${debito-credito-ivaLiq>0?'neg':'pos'}">${money(debito-credito-ivaLiq)}</b></div>
+        <div class="row" style="justify-content:space-between;padding:3px 0"><span class="mut">Saldo de libre disponibilidad aprox. (técnico − retenciones/percepciones IVA)</span><span class="num">${money(debito-credito-ivaLiq-retIva-percIva)}</span></div>
         ${dev?'':`<div class="row" style="justify-content:space-between;margin-top:8px"><span class="mut">Resultado neto de IVA (estimado)</span><b class="num">${money(netoSoc)}</b></div>`}</div>
       <div class="card"><h2>Distribución Sociedad (50% c/u)</h2>
         ${['Diego','Mariela'].map(n=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span>${n}</span><b class="num">${money(netoSoc/2)}</b></div>`).join('')}
@@ -1298,7 +1309,7 @@ async function vResultados(el){
       'Saldos a favor clientes': sal.aFavor.map(x=>({ Cliente:M.cli[x.c.cliente_id]?.nombre, Origen:`${ABREV[x.c.tipo_cbte]} ${nroCbte(x.c)}`, Fecha:x.c.fecha, Unidad:M.u[x.c.unidad_id]?.nombre, 'Saldo a favor':x.saldo })),
       'Ventas a cobrar': sal.aCobrar.map(x=>({ Cliente:M.cli[x.c.cliente_id]?.nombre, Comprobante:`${ABREV[x.c.tipo_cbte]} ${nroCbte(x.c)}`, Fecha:x.c.fecha, Unidad:M.u[x.c.unidad_id]?.nombre, Pendiente:x.pend })),
       Movimientos: movs.map(r=>({ Fecha:r.fecha, Unidad:M.u[r.unidad_id]?.nombre, Tipo:r.tipo, Categoría:M.cat[r.categoria_id]?.nombre||'', Cuenta:M.cta[r.cuenta_id]?.nombre, Destino:M.cta[r.cuenta_destino_id]?.nombre||'', Proveedor:M.prov[r.proveedor_id]?.nombre||'', Descripción:r.descripcion||'', Importe:r.tipo==='egreso'?-Number(r.monto):Number(r.monto) })),
-      'IVA Sociedad': [{ 'Débito fiscal':debito, 'Crédito fiscal':credito, 'Perc. IVA':percIva, 'Perc. IIBB':percIibb, 'Saldo técnico':r2(debito-credito) }] });
+      'IVA Sociedad': [{ 'Débito fiscal':debito, 'Crédito fiscal compras':credito, 'Crédito fiscal liquidaciones':ivaLiq, 'Perc. IVA':percIva, 'Ret. IVA':retIva, 'Ret. Ganancias':retGan, 'Perc. IIBB':percIibb, 'Ret. IIBB':retIibb, 'Saldo técnico':r2(debito-credito-ivaLiq) }] });
   };
 }
 
