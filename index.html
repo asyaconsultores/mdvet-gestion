@@ -107,6 +107,7 @@ tr.sec td{background:#eef4f2;font-weight:800;color:var(--pri)}
 .login .card{width:100%;max-width:380px;padding:26px}
 .login img{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;margin:0 auto 10px}
 .items td{padding:5px 4px}
+.items select{min-width:84px}
 .items input,.items select{padding:7px}
 .sel{outline:2px solid var(--pri);background:var(--pri-soft)!important}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--pri-soft);color:var(--pri);font-weight:700;font-size:12px}
@@ -124,6 +125,15 @@ tr.sec td{background:#eef4f2;font-weight:800;color:var(--pri)}
   .list .it{grid-template-columns:1fr auto}
   .list .it .d.f{grid-column:1/-1;order:-1}
   .hm{display:none}
+  .items thead{display:none} .items,.items tbody{display:block}
+  .items tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}
+  .items td{display:flex;flex-direction:column;gap:3px;padding:0;border:0}
+  .items td::before{content:attr(data-l);font-size:11.5px;font-weight:700;color:var(--muted)}
+  .items td[data-l="Producto / detalle"]{grid-column:1/-1;padding-right:44px}
+  .items td.sub{justify-content:flex-end;font-weight:800;text-align:right}
+  .items td.del{position:absolute;top:30px;right:0}
+  .items td.del::before{content:none}
+  .items td.aliq.hide{display:none!important}
   .modal{border-radius:14px}
 }
 @media (max-width:520px){ .g2,.g3,.g4{grid-template-columns:1fr} .kpi .v{font-size:18px} }
@@ -581,19 +591,19 @@ async function vFacturar(el){
       <button class="btn pri" id="emitir" style="width:100%;margin-top:14px;padding:13px">Emitir comprobante</button>
       <div id="amb" class="mut" style="font-size:12px;margin-top:8px;text-align:center"></div>
     </div></div>`;
-  if (innerWidth < 900) $('#fgrid',el).style.gridTemplateColumns = '1fr';
+  if (innerWidth < 900) $('#fgrid',el).style.gridTemplateColumns = 'minmax(0,1fr)';
   const cats = S.categorias.filter(c=>c.tipo==='ingreso'&&c.resultado&&c.activa);
   el.insertAdjacentHTML('beforeend', `<datalist id="prods">${S.productos.filter(p=>p.activo).map(p=>`<option value="${esc(p.nombre)}">${esc([p.codigo, alicTxt(alicDe(p.alicuota)), p.precio?money(p.precio):''].filter(Boolean).join(' · '))}</option>`).join('')}</datalist>`);
   const tipo = () => tipoPara(st.unidad, M.cli[st.cliente]?.condicion_iva);
   const drawItems = () => {
     const esC = tipo()===11;
     $('#items',el).innerHTML = st.items.map((it,i)=>`<tr data-i="${i}">
-      <td><input data-k="descripcion" list="prods" value="${esc(it.descripcion)}" placeholder="Buscar producto o escribir…"></td>
-      <td><select data-k="categoria_id">${cats.map(c=>`<option value="${c.id}" ${c.id==it.categoria_id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></td>
-      <td><input data-k="cantidad" inputmode="decimal" value="${it.cantidad}" style="text-align:right"></td>
-      <td><input data-k="precio" inputmode="decimal" value="${it.precio}" style="text-align:right" placeholder="0,00"></td>
-      <td class="aliq ${esC?'hide':''}"><select data-k="alicuota">${optsAlic(it.alicuota ?? catAlic(it.categoria_id))}</select></td>
-      <td class="r num sub"></td><td><button class="btn sm danger" data-del="${i}" ${st.items.length<2?'disabled':''}>×</button></td></tr>`).join('');
+      <td data-l="Producto / detalle"><input data-k="descripcion" list="prods" value="${esc(it.descripcion)}" placeholder="Buscar producto o escribir…"></td>
+      <td data-l="Categoría"><select data-k="categoria_id">${cats.map(c=>`<option value="${c.id}" ${c.id==it.categoria_id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></td>
+      <td data-l="Cantidad"><input data-k="cantidad" inputmode="decimal" value="${it.cantidad}" style="text-align:right"></td>
+      <td data-l="Precio"><input data-k="precio" inputmode="decimal" value="${it.precio}" style="text-align:right" placeholder="0,00"></td>
+      <td data-l="IVA" class="aliq ${esC?'hide':''}"><select data-k="alicuota">${optsAlic(it.alicuota ?? catAlic(it.categoria_id))}</select></td>
+      <td data-l="Subtotal" class="r num sub"></td><td class="del"><button class="btn sm danger" data-del="${i}" ${st.items.length<2?'disabled':''}>×</button></td></tr>`).join('');
     $$('.aliq', el).forEach(x=>x.classList.toggle('hide', esC)); $('#lconiva',el).classList.toggle('hide', esC);
     $$('#items [data-k]', el).forEach(inp => inp.oninput = inp.onchange = () => { const it=st.items[inp.closest('tr').dataset.i]; const k=inp.dataset.k;
       it[k] = ['cantidad','precio'].includes(k) ? inp.value : k==='alicuota' ? alicVal(inp.value) : k==='categoria_id' ? Number(inp.value) : inp.value;
@@ -765,9 +775,9 @@ async function buildPdf(c){
   for (let r=0;r<n;r++) for (let k=0;k<n;k++) if (qr.isDark(r,k)) d.rect(X+cell*k, qy+cell*r, cell+0.02, cell+0.02, 'F');
   d.setFont('helvetica','bold'); d.setFontSize(11); d.text('Comprobante Autorizado', X+38, qy+7);
   d.setFont('helvetica','normal'); d.setFontSize(9); d.text(`CAE N°: ${c.cae}`, R-2, qy+7, { align:'right' }); d.text(`Fecha de Vto. de CAE: ${fdate(c.cae_vto)}`, R-2, qy+12.5, { align:'right' });
-  d.setFontSize(7.5); d.text('Esta Agencia no se responsabiliza por los datos ingresados en el detalle de la operación', X+38, qy+12.5);
+  d.setFontSize(7.5); d.text('Esta Agencia no se responsabiliza por los datos ingresados en el detalle de la operación', X+38, qy+19);
   // Ley CABA 2696: comprobantes a consumidores finales
-  if (CF) { d.setFont('helvetica','bold'); d.setFontSize(9.5); d.text('Teléfono Gratuito CABA, Área de Defensa y Protección al Consumidor: 147', X+38, qy+22); d.setFont('helvetica','normal'); }
+  if (CF) { d.setFont('helvetica','bold'); d.setFontSize(9.5); d.text('Teléfono Gratuito CABA, Área de Defensa y Protección al Consumidor: 147', X+38, qy+27); d.setFont('helvetica','normal'); }
   if (c.arca_resp?.ambiente === 'homo') { d.setTextColor(200,0,0); d.setFontSize(30); d.text('HOMOLOGACIÓN - SIN VALIDEZ', W/2, 160, { align:'center', angle:30 }); d.setTextColor(0); }
   const nombre = `${ABREV[c.tipo_cbte].replace(' ','')}_${nroCbte(c)}.pdf`;
   return { doc:d, blob:d.output('blob'), nombre };
@@ -1200,8 +1210,8 @@ async function vResultados(el){
     <h2>Saldos al ${fdate(st.hasta)}</h2>
     <div class="grid g2">
       <div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><b class="grow">Proveedores pendientes de pago</b><b class="num">${money(totProv)}</b></div>
-        <div class="scroll" style="max-height:50vh"><table><thead><tr><th>Proveedor</th><th>Comprobante</th><th class="r">Días</th><th class="r">Pendiente</th></tr></thead><tbody>
-        ${sal.pendFact.sort((a,b)=>b.dias-a.dias).map(x=>`<tr><td>${esc(M.prov[x.proveedor_id]?.nombre)}</td><td>${ABREV[x.c.tipo_cbte]||''} ${nroCbte(x.c)}<div class="mut" style="font-size:12px">${fdate(x.c.fecha)}${x.c.vto?' · vto '+fdate(x.c.vto):''}</div></td><td class="r num ${x.dias>30?'neg':''}">${x.dias}</td><td class="r num">${money(x.pend)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sin facturas pendientes</td></tr>'}
+        <div class="scroll" style="max-height:50vh"><table><thead><tr><th>Proveedor</th><th>Comprobante</th><th class="r">Vencimiento</th><th class="r">Pendiente</th></tr></thead><tbody>
+        ${sal.pendFact.sort((a,b)=>b.dias-a.dias).map(x=>`<tr><td>${esc(M.prov[x.proveedor_id]?.nombre)}</td><td>${ABREV[x.c.tipo_cbte]||''} ${nroCbte(x.c)}<div class="mut" style="font-size:12px">${fdate(x.c.fecha)}${x.c.vto?' · vto '+fdate(x.c.vto):''}</div></td><td class="r num ${x.dias>30?'neg':''}" style="font-size:12.5px">${x.dias>0?`vencida hace ${x.dias} d`:x.dias===0?'vence hoy':`vence en ${-x.dias} d`}</td><td class="r num">${money(x.pend)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sin facturas pendientes</td></tr>'}
         ${sal.provRows.filter(p=>p.saldo<0).map(p=>`<tr><td>${esc(M.prov[p.proveedor_id]?.nombre)}</td><td class="mut">Saldo a favor / anticipo</td><td></td><td class="r num pos">${money(p.saldo)}</td></tr>`).join('')}
         </tbody></table></div></div>
       <div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><b class="grow">Facturas de venta a cobrar</b><b class="num">${money(totCob)}</b></div>
