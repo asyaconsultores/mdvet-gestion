@@ -108,6 +108,26 @@ tr.sec td{background:#eef4f2;font-weight:800;color:var(--pri)}
 .login .card{width:100%;max-width:380px;padding:26px}
 .login img{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;margin:0 auto 10px}
 .items td{padding:5px 4px}
+/* La pantalla se adapta al ancho REAL disponible (ventana o app instalada), no al del monitor */
+main{container-type:inline-size}
+.grid>*{min-width:0}
+.fgrid{display:grid;gap:14px;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);align-items:start}
+.fgrid .resumen{position:sticky;top:16px}
+@container (max-width: 1050px){
+  .fgrid{grid-template-columns:minmax(0,1fr)}
+  .fgrid .resumen{position:static}
+}
+@container (max-width: 820px){
+  .items thead{display:none} .items,.items tbody{display:block}
+  .items tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}
+  .items td{display:flex;flex-direction:column;gap:3px;padding:0;border:0}
+  .items td::before{content:attr(data-l);font-size:11.5px;font-weight:700;color:var(--muted)}
+  .items td[data-l="Producto / detalle"]{grid-column:1/-1;padding-right:44px}
+  .items td.sub{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;font-weight:800;font-size:16px}
+  .items td.del{position:absolute;top:30px;right:0}
+  .items td.del::before{content:none}
+  .items td.aliq.hide{display:none!important}
+}
 .items select{min-width:84px}
 .items input,.items select{padding:7px}
 .sel{outline:2px solid var(--pri);background:var(--pri-soft)!important}
@@ -126,15 +146,6 @@ tr.sec td{background:#eef4f2;font-weight:800;color:var(--pri)}
   .list .it{grid-template-columns:1fr auto}
   .list .it .d.f{grid-column:1/-1;order:-1}
   .hm{display:none}
-  .items thead{display:none} .items,.items tbody{display:block}
-  .items tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}
-  .items td{display:flex;flex-direction:column;gap:3px;padding:0;border:0}
-  .items td::before{content:attr(data-l);font-size:11.5px;font-weight:700;color:var(--muted)}
-  .items td[data-l="Producto / detalle"]{grid-column:1/-1;padding-right:44px}
-  .items td.sub{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;font-weight:800;font-size:16px}
-  .items td.del{position:absolute;top:30px;right:0}
-  .items td.del::before{content:none}
-  .items td.aliq.hide{display:none!important}
   .modal{border-radius:14px}
 }
 @media (max-width:520px){ .g2,.g3,.g4{grid-template-columns:1fr} .kpi .v{font-size:18px} }
@@ -591,7 +602,7 @@ async function vFacturar(el){
   const st = { unidad:'SOC', cliente: S.clientes.find(c=>c.nombre==='Consumidor Final')?.id || S.clientes[0]?.id, items:[{ categoria_id: (S.categorias.find(c=>c.nombre==='Atención médica') || S.categorias.find(c=>c.tipo==='ingreso'&&c.resultado))?.id, descripcion:'', cantidad:1, precio:'' }], conIva:true, fecha:hoy(), cobro:'' };
   const facturables = S.unidades.filter(u=>u.id!=='B');
   el.innerHTML = `<h1>Facturar</h1><p class="sub">Emite el comprobante en ARCA y registra el cobro en el mismo paso.</p>
-    <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start" id="fgrid">
+    <div class="fgrid" id="fgrid">
     <div class="grid">
       <div class="card"><div class="grid g2">
         <label class="f">Emite<select id="unidad">${facturables.map(u=>`<option value="${u.id}">${esc(u.nombre)}</option>`).join('')}</select></label>
@@ -602,14 +613,13 @@ async function vFacturar(el){
         <div class="scroll" style="max-height:none"><table class="items"><thead><tr><th style="min-width:190px">Producto / detalle</th><th style="min-width:140px">Categoría</th><th style="width:70px">Cant.</th><th style="width:120px">Precio</th><th class="aliq" style="width:80px">IVA</th><th class="r" style="width:110px">Subtotal</th><th></th></tr></thead><tbody id="items"></tbody></table></div>
         <button class="btn sm" id="add" style="margin-top:8px">+ Agregar ítem</button></div>
     </div>
-    <div class="card" style="position:sticky;top:70px">
+    <div class="card resumen">
       <div id="tipo" style="font-size:20px;font-weight:800;margin-bottom:6px"></div>
       <div id="totales"></div>
       <label class="f" style="margin-top:12px">Cobro<select id="cobro"></select></label>
       <button class="btn pri" id="emitir" style="width:100%;margin-top:14px;padding:13px">Emitir comprobante</button>
       <div id="amb" class="mut" style="font-size:12px;margin-top:8px;text-align:center"></div>
     </div></div>`;
-  if (innerWidth < 900) $('#fgrid',el).style.gridTemplateColumns = 'minmax(0,1fr)';
   const cats = S.categorias.filter(c=>c.tipo==='ingreso'&&c.resultado&&c.activa);
   el.insertAdjacentHTML('beforeend', `<datalist id="prods">${S.productos.filter(p=>p.activo).map(p=>`<option value="${esc(p.nombre)}">${esc([p.codigo, alicTxt(alicDe(p.alicuota)), p.precio?money(p.precio):''].filter(Boolean).join(' · '))}</option>`).join('')}</datalist>`);
   const tipo = () => tipoPara(st.unidad, M.cli[st.cliente]?.condicion_iva);
