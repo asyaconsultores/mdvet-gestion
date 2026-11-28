@@ -452,59 +452,83 @@ async function vInicio(el){
   if ($('#liqp', el)) $('#liqp', el).onclick = () => { const p = S.cuentas.find(c=>c.tipo==='posnet'&&c.activa); p ? liquidacionPosnet(p, route) : toast('No hay cuenta de posnet', true); };
 }
 
+// ---- Arqueos: ajustes y aclaraciones CAJA POR CAJA ----
+// Cada arqueo guarda en "ajustes" [{cuenta_id, mov_id, tipo, monto, fecha, reverso_mov_id?, aclaracion?, aclarado_en?}]
+// una diferencia ajustada (aunque luego se aclare con contraasiento) queda resuelta
+const ajNeto = aj => (aj.tipo === 'ingreso' ? 1 : -1) * Number(aj.monto);
+function lineasArqueo(a){
+  const det = (a.detalle||[]).filter(x=>x.contado!==null && x.contado!==undefined);
+  const aj = a.ajustes || [];
+  if (det.length) {
+    const ls = det.map(x=>({ cuenta_id:Number(x.cuenta_id), nombre:x.nombre, dif:r2(Number(x.contado)-Number(x.sistema)) }));
+    for (const j of aj) if (!ls.some(l=>l.cuenta_id===Number(j.cuenta_id))) ls.push({ cuenta_id:Number(j.cuenta_id), nombre:M.cta[j.cuenta_id]?.nombre||'Caja', dif:0 });
+    return ls.map(l=>({ ...l, ajustes: aj.map((j,i)=>({...j, i})).filter(j=>Number(j.cuenta_id)===l.cuenta_id) }))
+             .map(l=>({ ...l, pend: r2(l.dif - l.ajustes.reduce((s,j)=>s+ajNeto(j),0)) })).filter(l=>Math.abs(l.dif)>0.009 || l.ajustes.length);
+  }
+  // solo se contó el total: una única línea, la caja se elige al ajustar
+  const tot = r2(a.diferencia); if (Math.abs(tot)<0.01 && !aj.length) return [];
+  return [{ cuenta_id:null, nombre:'Total (sin detalle por caja)', dif:tot, ajustes:aj.map((j,i)=>({...j,i})), pend:r2(tot - aj.reduce((s,j)=>s+ajNeto(j),0)) }];
+}
 async function historialArqueos(){
   const { data:aq, error } = await sb.from('arqueos').select('*').order('fecha',{ascending:false}).limit(300); if (error) return fail(error);
-  const m = modal('Historial de arqueos', `<div class="scroll"><table><thead><tr><th>Fecha y hora</th><th>Usuario</th><th class="r">Sistema</th><th class="r">Contado</th><th class="r">Diferencia</th><th>Detalle / observaciones</th><th></th></tr></thead><tbody>
-    ${aq.map(a=>{ const d = Number(a.diferencia)||0, ok = Math.abs(d) < 0.01;
-      const det = (a.detalle||[]).filter(x=>x.contado!==null).map(x=>`${esc(x.nombre)}: ${money(x.contado)} <span class="${Math.abs(x.contado-x.sistema)<0.01?'mut':'neg'}">(${money(x.contado-x.sistema)})</span>`).join('<br>');
-      return `<tr><td style="white-space:nowrap">${new Date(a.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}</td><td>${esc(a.email||'')}</td>
-      <td class="r num">${money(a.total_sistema)}</td><td class="r num">${money(a.total_contado)}</td>
-      <td class="r num"><span class="badge ${ok?'ok':d<0?'err':'warn'}">${ok?'Cierra':d<0?'Faltante':'Sobrante'}</span><div class="${ok?'mut':d<0?'neg':''}">${money(d)}</div></td>
-      <td style="font-size:12.5px">${det}${a.observaciones?`<div class="mut" style="margin-top:3px">“${esc(a.observaciones)}”</div>`:''}</td>
-      <td>${ok?'':a.aclarado_en?`<span class="badge ok">Aclarado</span><div class="mut" style="font-size:12px;max-width:180px">${esc(a.aclaracion||'')}</div>`
-        :a.ajuste_mov_id?`<span class="badge ok">Ajustado</span>${isAdmin()?`<div style="margin-top:4px"><button class="btn sm" data-ac="${a.id}">Aclarar diferencia</button></div>`:''}`
-        :isAdmin()?`<button class="btn sm" data-aj="${a.id}">Registrar ajuste</button>`:'<span class="badge">Sin ajustar</span>'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Todavía no hay arqueos.</td></tr>'}
-    </tbody></table></div>`, { wide:true, footer:'<button class="btn" id="x">Exportar Excel</button>' });
-  $('#x',m).onclick = () => exportXLSX('arqueos_caja.xlsx', { Arqueos: aq.map(a=>({ Fecha:new Date(a.fecha).toLocaleString('es-AR'), Usuario:a.email||'', Sistema:Number(a.total_sistema), Contado:Number(a.total_contado), Diferencia:Number(a.diferencia), Observaciones:a.observaciones||'', Ajustado:a.ajuste_mov_id?'Sí':'No' })) });
-  $$('[data-aj]',m).forEach(b=>b.onclick=()=>ajusteArqueo(aq.find(a=>a.id==b.dataset.aj), ()=>{ m.close(); historialArqueos(); }));
-  $$('[data-ac]',m).forEach(b=>b.onclick=()=>aclararArqueo(aq.find(a=>a.id==b.dataset.ac), ()=>{ m.close(); historialArqueos(); }));
+  const fmtD = d => `<span class="num ${d<0?'neg':d>0?'pos':'mut'}">${d>0?'+':''}${money(d)}</span>`;
+  const render = () => aq.map(a=>{ const d = Number(a.diferencia)||0, L = lineasArqueo(a);
+      const pend = L.some(l=>Math.abs(l.pend)>0.009), aclarar = L.some(l=>l.ajustes.some(j=>!j.reverso_mov_id));
+      const estado = !L.length ? ['Cierra','ok'] : pend ? ['Pendiente de ajuste','warn'] : aclarar ? ['Ajustado','ok'] : ['Aclarado','ok'];
+      const filas = L.map(l=>`<div style="padding:6px 0;border-top:1px dashed var(--line)">
+          <div class="row" style="justify-content:space-between;gap:8px"><b>${esc(l.nombre)}</b><span>dif. ${fmtD(l.dif)}</span></div>
+          ${l.ajustes.map(j=>`<div class="row" style="justify-content:space-between;gap:8px;font-size:12.5px"><span class="mut">${j.reverso_mov_id?`<s>Ajuste ${fmtD(ajNeto(j))}</s> · aclarado: ${esc(j.aclaracion||'')}`:`Ajuste ${fmtD(ajNeto(j))} (${fdate(j.fecha)})`}</span>
+             ${!j.reverso_mov_id && isAdmin()?`<button class="btn sm" data-ac="${a.id}:${j.i}">Aclarar</button>`:''}</div>`).join('')}
+          ${Math.abs(l.pend)>0.009?`<div class="row" style="justify-content:space-between;gap:8px;font-size:12.5px"><span>Pendiente ${fmtD(l.pend)}</span>${isAdmin()?`<button class="btn sm pri" data-aj="${a.id}:${l.cuenta_id??''}">Ajustar</button>`:''}</div>`:''}
+        </div>`).join('');
+      return `<tr><td style="white-space:nowrap">${new Date(a.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}<div class="mut" style="font-size:12px">${esc(a.email||'')}</div></td>
+        <td class="r num">${money(a.total_sistema)}</td><td class="r num">${money(a.total_contado)}</td><td class="r">${fmtD(d)}</td>
+        <td style="min-width:300px"><span class="badge ${estado[1]}">${estado[0]}</span>${a.observaciones?`<div class="mut" style="font-size:12.5px;margin-top:3px">“${esc(a.observaciones)}”</div>`:''}${filas}</td></tr>`; }).join('') || '<tr><td colspan="5" class="empty">Todavía no hay arqueos.</td></tr>';
+  const m = modal('Historial de arqueos', `<div class="scroll"><table><thead><tr><th>Fecha · usuario</th><th class="r">Sistema</th><th class="r">Contado</th><th class="r">Diferencia</th><th>Estado y ajustes por caja</th></tr></thead><tbody id="ht">${render()}</tbody></table></div>
+    ${isAdmin()?'':'<p class="mut" style="font-size:12.5px;margin:0">Los ajustes y aclaraciones de diferencias los hace un administrador.</p>'}`, { wide:true, footer:'<button class="btn" id="x">Exportar Excel</button>' });
+  const reload = () => { m.close(); historialArqueos(); };
+  $('#x',m).onclick = () => exportXLSX('arqueos_caja.xlsx', { Arqueos: aq.flatMap(a=>{ const L = lineasArqueo(a); const base = { Fecha:new Date(a.fecha).toLocaleString('es-AR'), Usuario:a.email||'', Sistema:Number(a.total_sistema), Contado:Number(a.total_contado), 'Diferencia total':Number(a.diferencia), Observaciones:a.observaciones||'' };
+      return L.length ? L.map(l=>({ ...base, Caja:l.nombre, 'Diferencia caja':l.dif, Ajustado:r2(l.dif-l.pend), Pendiente:l.pend })) : [{ ...base, Caja:'', 'Diferencia caja':0, Ajustado:0, Pendiente:0 }]; }) });
+  $$('[data-aj]',m).forEach(b=>b.onclick=()=>{ const [id,cta] = b.dataset.aj.split(':'); const a = aq.find(x=>x.id==id); const l = lineasArqueo(a).find(x=>String(x.cuenta_id??'')===cta); ajusteArqueo(a, l, reload); });
+  $$('[data-ac]',m).forEach(b=>b.onclick=()=>{ const [id,i] = b.dataset.ac.split(':'); aclararArqueo(aq.find(x=>x.id==id), Number(i), reload); });
 }
-function ajusteArqueo(a, onDone){
-  const d = r2(a.diferencia), cajas = (a.detalle||[]);
-  const sugerida = cajas.find(x=>x.contado!==null && Math.abs(x.contado-x.sistema)>0.009) || cajas[0];
-  const m = modal(d<0?'Registrar faltante de caja':'Registrar sobrante de caja', `<p style="margin:0">El arqueo del ${new Date(a.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})} dio una diferencia de <b class="num ${d<0?'neg':''}">${money(d)}</b>. Al registrar el ajuste, el saldo de la caja queda igual al contado. Va a la categoría "Faltantes / sobrantes de caja".</p>
-    <div class="grid g2"><label class="f">Caja<select id="cj">${cajas.map(x=>`<option value="${x.cuenta_id}" ${x===sugerida?'selected':''}>${esc(x.nombre)}${x.contado!==null?` (dif. ${money(x.contado-x.sistema)})`:''}</option>`).join('')}</select></label>
+function ajusteArqueo(a, l, onDone){
+  const d = l.pend, cajas = S.cuentas.filter(c=>c.tipo==='caja' && c.activa);
+  const m = modal(d<0?'Registrar faltante de caja':'Registrar sobrante de caja', `<p style="margin:0">${esc(l.nombre)}: diferencia pendiente de <b>${money(d)}</b> en el arqueo del ${new Date(a.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}. El ajuste va a la categoría "Faltantes / sobrantes de caja" y deja el saldo de la caja igual a lo contado.</p>
+    <div class="grid g2"><label class="f">Caja<select id="cj" ${l.cuenta_id?'disabled':''}>${cajas.map(x=>`<option value="${x.id}" ${x.id==l.cuenta_id?'selected':''}>${esc(x.nombre)}</option>`).join('')}</select></label>
     <label class="f">Importe<input id="im" inputmode="decimal" value="${nf.format(Math.abs(d))}" style="text-align:right"></label></div>
-    <label class="f">Motivo<input id="mo" value="${esc(a.observaciones||'')}" placeholder="Ej.: vuelto mal dado, gasto sin comprobante…"></label>`, { footer:`<button class="btn pri" id="ok">Registrar ${d<0?'faltante':'sobrante'}</button>` });
-  $('#ok',m).onclick = async () => { const imp = r2(parseNum($('#im',m).value)); if (!(imp>0)) return toast('Importe inválido', true);
-    const cta = M.cta[$('#cj',m).value];
-    const { data:mv, error } = await sb.from('movimientos').insert({ tipo: d<0?'egreso':'ingreso', fecha:hoy(), unidad_id:cta.unidad_id, cuenta_id:cta.id,
+    <label class="f">Motivo<input id="mo" placeholder="Ej.: vuelto mal dado, gasto sin comprobante…"></label>`, { footer:`<button class="btn pri" id="ok">Registrar ${d<0?'faltante':'sobrante'}</button>` });
+  $('#ok',m).onclick = async () => { const imp = r2(parseNum($('#im',m).value)); if (!(imp>0) || imp > Math.abs(d)+0.009) return toast(`El importe debe ser mayor a 0 y hasta ${money(Math.abs(d))}`, true);
+    const cta = M.cta[$('#cj',m).value], tipo = d<0?'egreso':'ingreso', fecha = hoy();
+    const { data:mv, error } = await sb.from('movimientos').insert({ tipo, fecha, unidad_id:cta.unidad_id, cuenta_id:cta.id,
       categoria_id:S.categorias.find(x=>x.nombre==='Faltantes / sobrantes de caja')?.id, monto:imp, descripcion:`Ajuste arqueo ${new Date(a.fecha).toLocaleDateString('es-AR')}${$('#mo',m).value?' - '+$('#mo',m).value:''}` }).select().single();
     if (error) return fail(error);
-    await sb.from('arqueos').update({ ajuste_mov_id: mv.id }).eq('id', a.id);
+    const ajustes = [...(a.ajustes||[]), { cuenta_id:cta.id, mov_id:mv.id, tipo, monto:imp, fecha }];
+    const { error:e2 } = await sb.from('arqueos').update({ ajustes }).eq('id', a.id); if (e2) return fail(e2);
     m.close(); toast('Ajuste registrado'); onDone?.(); };
 }
 // Diferencia ya ajustada que se aclara después: contraasiento del ajuste (queda el rastro) y, si corresponde,
-// registro del movimiento real con su categoría. La caja no se modifica dos veces y el resultado se reclasifica.
-async function aclararArqueo(a, onDone){
-  const { data:aj, error } = await sb.from('movimientos').select('*').eq('id', a.ajuste_mov_id).single(); if (error) return fail(error);
-  const falt = aj.tipo === 'egreso';
-  const m = modal('Aclarar diferencia de caja', `<p style="margin:0">El arqueo del ${new Date(a.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})} se ajustó como <b>${falt?'faltante':'sobrante'} de ${money(aj.monto)}</b> en ${esc(M.cta[aj.cuenta_id]?.nombre)} (${fdate(aj.fecha)}). ¿Qué era?</p>
+// carga del movimiento real con su categoría. La caja no cambia y el resultado se reclasifica.
+async function aclararArqueo(a, idx, onDone){
+  const aj = (a.ajustes||[])[idx]; if (!aj) return;
+  const falt = aj.tipo === 'egreso', caja = M.cta[aj.cuenta_id];
+  const m = modal('Aclarar diferencia de caja', `<p style="margin:0">${esc(caja?.nombre)}: se ajustó un <b>${falt?'faltante':'sobrante'} de ${money(aj.monto)}</b> (${fdate(aj.fecha)}). ¿Qué era?</p>
     <label class="row" style="gap:8px;align-items:flex-start"><input type="radio" name="q" value="mov" checked style="margin-top:4px"><span><b>${falt?'Un pago o gasto':'Un cobro'} que no se había registrado</b><br><span class="mut" style="font-size:13px">Se revierte el ajuste y se carga el movimiento real con su categoría (el saldo de la caja no cambia; el resultado pasa a la categoría correcta).</span></span></label>
     <label class="row" style="gap:8px;align-items:flex-start"><input type="radio" name="q" value="conteo" style="margin-top:4px"><span><b>Un error de conteo</b> (${falt?'la plata estaba':'no había ese sobrante'})<br><span class="mut" style="font-size:13px">Solo se revierte el ajuste: la caja vuelve al saldo que tenía el sistema.</span></span></label>
-    <div class="grid g2"><label class="f">Fecha del contraasiento<input type="date" id="fe" value="${hoy()}"></label><label class="f">Explicación<input id="ex" placeholder="Ej.: compra de insumos de limpieza sin cargar"></label></div>
+    <div class="grid g2"><label class="f">Fecha del contraasiento<input type="date" id="fe" value="${hoy()}"></label><label class="f">Explicación<input id="ex" placeholder="Ej.: compra de insumos sin cargar"></label></div>
     <p class="mut" style="font-size:12.5px;margin:0">El ajuste original no se borra: se registra un contraasiento, así queda el rastro aunque la caja ya se haya rendido o el mes esté cerrado.</p>`,
     { footer:'<button class="btn pri" id="ok">Continuar</button>' });
   $('#ok',m).onclick = async () => {
     const modo = $('input[name=q]:checked',m).value, fecha = $('#fe',m).value, ex = $('#ex',m).value.trim();
     if (!ex) return toast('Escribí una explicación breve', true);
-    const { data:rv, error:e1 } = await sb.from('movimientos').insert({ tipo: falt?'ingreso':'egreso', fecha, unidad_id:aj.unidad_id, cuenta_id:aj.cuenta_id, categoria_id:aj.categoria_id, monto:aj.monto,
-      descripcion:`Reversión ajuste arqueo ${new Date(a.fecha).toLocaleDateString('es-AR')} - ${ex}` }).select().single();
+    const { data:rv, error:e1 } = await sb.from('movimientos').insert({ tipo: falt?'ingreso':'egreso', fecha, unidad_id:caja.unidad_id, cuenta_id:caja.id,
+      categoria_id:S.categorias.find(x=>x.nombre==='Faltantes / sobrantes de caja')?.id, monto:aj.monto, descripcion:`Reversión ajuste arqueo ${new Date(a.fecha).toLocaleDateString('es-AR')} - ${ex}` }).select().single();
     if (e1) return fail(e1);
-    await sb.from('arqueos').update({ reverso_mov_id:rv.id, aclarado_en:new Date().toISOString(), aclaracion:ex }).eq('id', a.id);
+    const ajustes = (a.ajustes||[]).map((j,i)=> i===idx ? { ...j, reverso_mov_id:rv.id, aclaracion:ex, aclarado_en:new Date().toISOString() } : j);
+    const { error:e2 } = await sb.from('arqueos').update({ ajustes }).eq('id', a.id); if (e2) return fail(e2);
     m.close();
     if (modo === 'mov') { toast('Ajuste revertido. Ahora cargá el movimiento real.');
-      movForm({ tipo: falt?'egreso':'ingreso', fecha, unidad_id:aj.unidad_id, cuenta_id:aj.cuenta_id, monto:Number(aj.monto), descripcion:ex }, onDone); }
+      movForm({ tipo: falt?'egreso':'ingreso', fecha, unidad_id:caja.unidad_id, cuenta_id:caja.id, monto:Number(aj.monto), descripcion:ex }, onDone); }
     else { toast('Ajuste revertido: la diferencia era de conteo'); onDone?.(); }
   };
 }
