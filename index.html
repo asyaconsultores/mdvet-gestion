@@ -809,31 +809,41 @@ async function pdfComprobante(c, modo='download'){
 
 /* ====================== COMPROBANTES ====================== */
 async function vComprobantes(el){
-  const st = vComprobantes.st ||= { tab:'venta', desde: S.rol==='mostrador' ? addDays(hoy(),-60) : iniMes(), hasta: hoy(), unidad:'' };
+  const st = vComprobantes.st ||= { tab:'venta', desde: S.rol==='mostrador' ? addDays(hoy(),-60) : iniMes(), hasta: hoy(), unidad:'', estado:'' };
+  const EST = { acobrar:['A cobrar','warn'], cobrado:['Cobrado','ok'], anulada:['Anulada (NC)',''], nc:['Nota de crédito','ok'], error:['Error ARCA','err'], borrador:['Borrador',''] };
   el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h1>Comprobantes</h1><div class="row">${canWrite()?'<a class="btn pri" href="#/facturar">+ Facturar</a><button class="btn" id="ncompra">+ Factura de proveedor</button>':''}<button class="btn" id="xls">Exportar (Libro IVA)</button></div></div>
     <div class="tabs"><button data-t="venta" class="${st.tab==='venta'?'on':''}">Ventas emitidas</button><button data-t="compra" class="${st.tab==='compra'?'on':''}">Compras recibidas</button></div>
-    <div class="card" style="margin-bottom:14px"><div class="grid g3"><label class="f">Desde<input type="date" id="desde" value="${st.desde}"></label><label class="f">Hasta<input type="date" id="hasta" value="${st.hasta}"></label>
-      <label class="f">Unidad<select id="unidad"><option value="">Todas</option>${optsUnidades(st.unidad, u=>u.id!=='B')}</select></label></div></div>
+    <div class="card" style="margin-bottom:14px"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"><label class="f">Desde<input type="date" id="desde" value="${st.desde}"></label><label class="f">Hasta<input type="date" id="hasta" value="${st.hasta}"></label>
+      <label class="f">Unidad<select id="unidad"><option value="">Todas</option>${optsUnidades(st.unidad, u=>u.id!=='B')}</select></label>
+      ${st.tab==='venta'?`<label class="f">Estado<select id="estado"><option value="">Todos</option>${Object.entries(EST).map(([k,[t]])=>`<option value="${k}" ${st.estado===k?'selected':''}>${t}</option>`).join('')}</select></label>`:''}</div></div>
     <div class="card tight scroll" id="tabla"></div>`;
-  let rows = [], cobros = {};
+  let rows = [], cobros = {}, ncPor = {};
+  const estadoDe = c => c.estado==='error' ? 'error' : c.estado!=='emitido' ? 'borrador' : ES_NC(c.tipo_cbte) ? 'nc'
+    : (ncPor[c.id]||0) >= Number(c.total) - 0.01 ? 'anulada' : cobros[c.id] ? 'cobrado' : 'acobrar';
   const load = async () => {
     let q = sb.from('comprobantes').select('*').eq('clase', st.tab).gte('fecha', st.desde).lte('fecha', st.hasta).order('fecha',{ascending:false}).order('id',{ascending:false});
     if (st.unidad) q = q.eq('unidad_id', st.unidad);
     const { data, error } = await q; if (error) return fail(error); rows = data;
-    cobros = {};
+    cobros = {}; ncPor = {};
+    for (const c of rows) if (ES_NC(c.tipo_cbte) && c.cbte_asoc_id && c.estado==='emitido') ncPor[c.cbte_asoc_id] = (ncPor[c.cbte_asoc_id]||0) + Number(c.total);
     if (rows.length) { const { data:mv } = await sb.from('movimientos').select('comprobante_id,monto,tipo').in('comprobante_id', rows.map(r=>r.id)); for (const m of mv||[]) cobros[m.comprobante_id] = (cobros[m.comprobante_id]||0) + Number(m.monto); }
     draw();
   };
   const draw = () => {
     if (!rows.length) { $('#tabla',el).innerHTML = '<div class="empty">Sin comprobantes en el período.</div>'; return; }
     if (st.tab === 'venta') {
-      $('#tabla',el).innerHTML = `<table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th class="hm">Unidad</th><th class="r">Total</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(c=>{
-        const est = c.estado==='emitido' ? (cobros[c.id] ? '<span class="badge ok">Cobrado</span>' : ES_NC(c.tipo_cbte) ? '<span class="badge ok">Emitida</span>' : '<span class="badge warn">A cobrar</span>') : c.estado==='error' ? `<span class="badge err" title="${esc([...(c.arca_resp?.errores||[]),...(c.arca_resp?.observaciones||[])].join(' | '))}">Error ARCA</span>` : `<span class="badge">${esc(c.estado)}</span>`;
+      const vis = rows.filter(c => !st.estado || estadoDe(c) === st.estado);
+      if (!vis.length) { $('#tabla',el).innerHTML = '<div class="empty">No hay comprobantes con ese estado en el período.</div>'; return; }
+      const tot = vis.reduce((a,c)=>a+(ES_NC(c.tipo_cbte)?-1:1)*Number(c.total),0);
+      const pend = vis.filter(c=>estadoDe(c)==='acobrar').reduce((a,c)=>a+Number(c.total)-(ncPor[c.id]||0),0);
+      $('#tabla',el).innerHTML = `<table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th class="hm">Unidad</th><th class="r">Total</th><th>Estado</th><th></th></tr></thead><tbody>${vis.map(c=>{
+        const ek = estadoDe(c), est = `<span class="badge ${EST[ek][1]}" ${ek==='error'?`title="${esc([...(c.arca_resp?.errores||[]),...(c.arca_resp?.observaciones||[])].join(' | '))}"`:''}>${EST[ek][0]}</span>`;
         return `<tr><td>${fdate(c.fecha)}</td><td><b>${ABREV[c.tipo_cbte]}</b> <span class="num">${nroCbte(c)}</span>${['homo','prueba'].includes(c.arca_resp?.ambiente)?` <span class="badge warn">${c.arca_resp.ambiente}</span>`:''}</td><td>${esc(M.cli[c.cliente_id]?.nombre)}</td><td class="hm">${uTag(c.unidad_id)}</td>
         <td class="r num">${ES_NC(c.tipo_cbte)?'−':''}${money(c.total)}</td><td>${est}</td><td style="white-space:nowrap">${c.cae?`<button class="btn sm" data-pdf="${c.id}">PDF</button> <button class="btn sm" data-wa="${c.id}" title="Enviar por WhatsApp">WhatsApp</button>`:''}
-        ${canWrite() && c.cae && !ES_NC(c.tipo_cbte) ? ` <button class="btn sm" data-nc="${c.id}">NC</button>`:''}
-        ${canWrite() && c.cae && !cobros[c.id] && !ES_NC(c.tipo_cbte) ? ` <button class="btn sm" data-cob="${c.id}">Cobrar</button>`:''}
-        ${canWrite() && !c.cae ? ` <button class="btn sm pri" data-re="${c.id}">Reintentar</button> <button class="btn sm danger" data-bo="${c.id}">Borrar</button>`:''}</td></tr>`; }).join('')}</tbody></table>`;
+        ${canWrite() && c.cae && !ES_NC(c.tipo_cbte) && ek!=='anulada' ? ` <button class="btn sm" data-nc="${c.id}">NC</button>`:''}
+        ${canWrite() && ek==='acobrar' ? ` <button class="btn sm" data-cob="${c.id}">Cobrar</button>`:''}
+        ${canWrite() && !c.cae ? ` <button class="btn sm pri" data-re="${c.id}">Reintentar</button> <button class="btn sm danger" data-bo="${c.id}">Borrar</button>`:''}</td></tr>`; }).join('')}
+        <tr class="tot"><td colspan="2">${vis.length} comprobante${vis.length===1?'':'s'}</td><td class="hm"></td><td class="hm"></td><td class="r num">${money(tot)}</td><td colspan="2">${pend?`<span class="mut" style="font-weight:600">A cobrar: </span><span class="num">${money(pend)}</span>`:''}</td></tr></tbody></table>`;
     } else {
       $('#tabla',el).innerHTML = `<table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Proveedor</th><th class="hm">Unidad</th><th class="r hm">Neto</th><th class="r hm">IVA</th><th class="r">Total</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr>
         <td>${fdate(c.fecha)}</td><td><b>${ABREV[c.tipo_cbte]||''}</b> <span class="num">${nroCbte(c)}</span></td><td>${esc(M.prov[c.proveedor_id]?.nombre)}</td><td class="hm">${uTag(c.unidad_id)}</td>
@@ -851,6 +861,7 @@ async function vComprobantes(el){
   };
   $$('.tabs button',el).forEach(b=>b.onclick=()=>{ st.tab=b.dataset.t; vComprobantes(el); });
   ['desde','hasta','unidad'].forEach(k => $('#'+k,el).onchange = e => { st[k]=e.target.value; load(); });
+  if ($('#estado',el)) $('#estado',el).onchange = e => { st.estado = e.target.value; draw(); };
   if ($('#ncompra',el)) $('#ncompra',el).onclick = () => compraForm({}, load);
   $('#xls',el).onclick = () => { const sg = c => ES_NC(c.tipo_cbte) ? -1 : 1;
     exportXLSX(`libro_iva_${st.tab}s_${st.desde}_${st.hasta}.xlsx`, { [st.tab==='venta'?'IVA Ventas':'IVA Compras']: rows.filter(c=>c.estado!=='borrador'&&c.estado!=='error').map(c=>({
