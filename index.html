@@ -656,7 +656,7 @@ async function vFacturar(el){
     const c = M.cli[st.cliente]; $('#cinfo',el).textContent = c ? `${COND_IVA[c.condicion_iva]||''} · ${DOC_TIPOS[c.doc_tipo]||''} ${c.doc_nro!=='0'?c.doc_nro:''}${c.telefono?' · '+c.telefono:''}` : ''; };
   let saf = [];
   const drawCobro = async () => { saf = await cargarSaldosAFavor(st.unidad); const sel = $('#cobro',el).value;
-    $('#cobro',el).innerHTML = `<optgroup label="Cobrado en">${optsCuentas(st.unidad, null, ['caja','banco','posnet'])}</optgroup>${optsSaldosAFavor(saf, st.cliente)}<option value="">Pendiente de cobro</option>`;
+    $('#cobro',el).innerHTML = `<optgroup label="Cobrado en">${optsCuentas(st.unidad, null, ['caja','banco','posnet'])}</optgroup>${optsSaldosAFavor(saf, st.cliente)}<optgroup label="Sin cobrar"><option value="">Pendiente de cobro (cuenta corriente)</option></optgroup>`;
     if (sel && [...$('#cobro',el).options].some(o=>o.value===sel)) $('#cobro',el).value = sel; };
   $('#unidad',el).onchange = e => { st.unidad = e.target.value; drawCobro(); drawItems(); };
   $('#cliente',el).onchange = e => { st.cliente = Number(e.target.value); drawCli(); drawItems(); drawCobro(); };
