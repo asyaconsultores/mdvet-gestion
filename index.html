@@ -644,9 +644,12 @@ async function vFacturar(el){
   };
   const drawCli = () => { $('#cliente',el).innerHTML = S.clientes.map(c=>`<option value="${c.id}" ${c.id==st.cliente?'selected':''}>${esc(c.nombre)}${c.doc_nro&&c.doc_nro!=='0'?' · '+esc(c.doc_nro):''}</option>`).join('');
     const c = M.cli[st.cliente]; $('#cinfo',el).textContent = c ? `${COND_IVA[c.condicion_iva]||''} · ${DOC_TIPOS[c.doc_tipo]||''} ${c.doc_nro!=='0'?c.doc_nro:''}${c.telefono?' · '+c.telefono:''}` : ''; };
-  const drawCobro = () => { $('#cobro',el).innerHTML = `<optgroup label="Cobrado en">${optsCuentas(st.unidad, null, ['caja','banco','posnet'])}</optgroup><option value="">Pendiente de cobro</option>`; };
+  let saf = [];
+  const drawCobro = async () => { saf = await cargarSaldosAFavor(st.unidad); const sel = $('#cobro',el).value;
+    $('#cobro',el).innerHTML = `<optgroup label="Cobrado en">${optsCuentas(st.unidad, null, ['caja','banco','posnet'])}</optgroup>${optsSaldosAFavor(saf, st.cliente)}<option value="">Pendiente de cobro</option>`;
+    if (sel && [...$('#cobro',el).options].some(o=>o.value===sel)) $('#cobro',el).value = sel; };
   $('#unidad',el).onchange = e => { st.unidad = e.target.value; drawCobro(); drawItems(); };
-  $('#cliente',el).onchange = e => { st.cliente = Number(e.target.value); drawCli(); drawItems(); };
+  $('#cliente',el).onchange = e => { st.cliente = Number(e.target.value); drawCli(); drawItems(); drawCobro(); };
   $('#fecha',el).onchange = e => st.fecha = e.target.value;
   $('#coniva',el).onchange = e => { st.conIva = e.target.checked; calc(); };
   $('#ncli',el).onclick = () => clienteForm(c => { st.cliente = c.id; drawCli(); drawItems(); });
@@ -679,14 +682,27 @@ async function emitirComprobante({ unidad, fecha, tipo, cliente, items, totales,
   const { data:c, error } = await sb.from('comprobantes').insert(row).select().single(); if (error) throw error;
   const r = await invokeArca({ action:'emitir', comprobante_id:c.id });
   if (!r?.ok) throw new Error('ARCA rechazó el comprobante: ' + ([r?.error, ...(r?.errores||[]), ...(r?.observaciones||[])].filter(Boolean).join(' | ') || 'sin detalle') + '. Quedó guardado con estado "error" en Comprobantes para reintentar.');
-  if (cuentaCobro) await registrarCobro(r.comprobante, Number(cuentaCobro), fecha, devolver);
+  if (String(cuentaCobro).startsWith('saf:')) {
+    const imp = await imputarSaldo(String(cuentaCobro).slice(4), r.comprobante);
+    const falta = r2(Number(r.comprobante.total) - imp);
+    toast(falta > 0.009 ? `Se aplicó saldo a favor por ${money(imp)}. Quedan ${money(falta)} pendientes de cobro.` : `Se aplicó saldo a favor por ${money(imp)}: factura cobrada.`);
+  } else if (cuentaCobro) await registrarCobro(r.comprobante, Number(cuentaCobro), fecha, devolver);
   return r.comprobante;
 }
-async function registrarCobro(c, cuentaId, fecha, devolucion=false){
+async function registrarCobro(c, cuentaId, fecha, devolucion=false, monto=null){
   const g = {}; for (const it of c.items || []) g[it.categoria_id] = r2((g[it.categoria_id]||0) + Number(it.subtotal));
+  const base = Object.values(g).reduce((a,v)=>a+v,0) || 1, f = monto ? Math.min(1, monto / base) : 1;
   const cli = M.cli[c.cliente_id]?.nombre || '';
-  const rows = Object.entries(g).filter(([,v])=>v>0).map(([cat,v]) => ({ tipo: devolucion?'egreso':'ingreso', fecha, unidad_id:c.unidad_id, cuenta_id:cuentaId, categoria_id:Number(cat), monto:v, comprobante_id:c.id, cliente_id:c.cliente_id, descripcion:`${ABREV[c.tipo_cbte]} ${nroCbte(c)} ${cli}`.trim() }));
+  const ent = Object.entries(g).filter(([,v])=>v>0); let rest = r2(monto ?? base);
+  const rows = ent.map(([cat,v],i) => { const imp = i === ent.length-1 ? rest : r2(v*f); rest = r2(rest - imp);
+    return { tipo: devolucion?'egreso':'ingreso', fecha, unidad_id:c.unidad_id, cuenta_id:cuentaId, categoria_id:Number(cat), monto:imp, comprobante_id:c.id, cliente_id:c.cliente_id, descripcion:`${ABREV[c.tipo_cbte]} ${nroCbte(c)} ${cli}`.trim() }; }).filter(r=>r.monto>0);
   const { error } = await sb.from('movimientos').insert(rows); if (error) throw new Error('Comprobante emitido, pero no se pudo registrar el cobro: ' + error.message);
+}
+// Saldos a favor de clientes (cobros de facturas anuladas por NC sin devolución, pendientes de imputar)
+async function cargarSaldosAFavor(unidad){ const { data, error } = await sb.rpc('saldos_a_favor', { p_unidad: unidad }); if (error) { console.warn(error); return []; } return data || []; }
+const optsSaldosAFavor = (lista, clienteId) => lista.length ? `<optgroup label="Aplicar saldo a favor (cobro por imputar)">${[...lista].sort((a,b)=>(b.cliente_id==clienteId)-(a.cliente_id==clienteId)).map(x=>`<option value="saf:${x.origen_id}">${x.cliente_id==clienteId?'★ ':''}${esc(M.cli[x.cliente_id]?.nombre||'')} · de ${ABREV[x.tipo_cbte]} ${nroCbte(x)} · ${money(x.saldo)}</option>`).join('')}</optgroup>` : '';
+async function imputarSaldo(origenId, destino, monto=null){
+  const { data, error } = await sb.rpc('imputar_saldo_a_favor', { p_origen:Number(origenId), p_destino:destino.id, p_monto:monto }); if (error) throw error; return Number(data);
 }
 function exitoFactura(c){
   const m = modal('Comprobante autorizado ✓', `<div style="text-align:center"><div style="font-size:20px;font-weight:800">${TIPOS[c.tipo_cbte]} ${nroCbte(c)}</div>
@@ -810,23 +826,27 @@ async function pdfComprobante(c, modo='download'){
 /* ====================== COMPROBANTES ====================== */
 async function vComprobantes(el){
   const st = vComprobantes.st ||= { tab:'venta', desde: S.rol==='mostrador' ? addDays(hoy(),-60) : iniMes(), hasta: hoy(), unidad:'', estado:'' };
-  const EST = { acobrar:['A cobrar','warn'], cobrado:['Cobrado','ok'], anulada:['Anulada (NC)',''], nc:['Nota de crédito','ok'], error:['Error ARCA','err'], borrador:['Borrador',''] };
+  const EST = { acobrar:['A cobrar','warn'], parcial:['Cobro parcial','warn'], cobrado:['Cobrado','ok'], saf:['Saldo a favor del cliente','warn'], anulada:['Anulada (NC)',''], nc:['Nota de crédito','ok'], error:['Error ARCA','err'], borrador:['Borrador',''] };
   el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h1>Comprobantes</h1><div class="row">${canWrite()?'<a class="btn pri" href="#/facturar">+ Facturar</a><button class="btn" id="ncompra">+ Factura de proveedor</button>':''}<button class="btn" id="xls">Exportar (Libro IVA)</button></div></div>
     <div class="tabs"><button data-t="venta" class="${st.tab==='venta'?'on':''}">Ventas emitidas</button><button data-t="compra" class="${st.tab==='compra'?'on':''}">Compras recibidas</button></div>
     <div class="card" style="margin-bottom:14px"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))"><label class="f">Desde<input type="date" id="desde" value="${st.desde}"></label><label class="f">Hasta<input type="date" id="hasta" value="${st.hasta}"></label>
       <label class="f">Unidad<select id="unidad"><option value="">Todas</option>${optsUnidades(st.unidad, u=>u.id!=='B')}</select></label>
       ${st.tab==='venta'?`<label class="f">Estado<select id="estado"><option value="">Todos</option>${Object.entries(EST).map(([k,[t]])=>`<option value="${k}" ${st.estado===k?'selected':''}>${t}</option>`).join('')}</select></label>`:''}</div></div>
     <div class="card tight scroll" id="tabla"></div>`;
-  let rows = [], cobros = {}, ncPor = {};
-  const estadoDe = c => c.estado==='error' ? 'error' : c.estado!=='emitido' ? 'borrador' : ES_NC(c.tipo_cbte) ? 'nc'
-    : (ncPor[c.id]||0) >= Number(c.total) - 0.01 ? 'anulada' : cobros[c.id] ? 'cobrado' : 'acobrar';
+  let rows = [], cobros = {}, ncPor = {}, devPor = {};
+  const netoDe = c => r2(Number(c.total) - (ncPor[c.id]||0));
+  const pendDe = c => r2(netoDe(c) - (cobros[c.id]||0) + (devPor[c.id]||0));     // negativo = saldo a favor del cliente
+  const estadoDe = c => { if (c.estado==='error') return 'error'; if (c.estado!=='emitido') return 'borrador'; if (ES_NC(c.tipo_cbte)) return 'nc';
+    const p = pendDe(c); if (p < -0.009) return 'saf'; if (netoDe(c) <= 0.009) return 'anulada'; if (p <= 0.009) return 'cobrado'; return (cobros[c.id]||0) > 0 ? 'parcial' : 'acobrar'; };
   const load = async () => {
     let q = sb.from('comprobantes').select('*').eq('clase', st.tab).gte('fecha', st.desde).lte('fecha', st.hasta).order('fecha',{ascending:false}).order('id',{ascending:false});
     if (st.unidad) q = q.eq('unidad_id', st.unidad);
     const { data, error } = await q; if (error) return fail(error); rows = data;
-    cobros = {}; ncPor = {};
+    cobros = {}; ncPor = {}; devPor = {};
     for (const c of rows) if (ES_NC(c.tipo_cbte) && c.cbte_asoc_id && c.estado==='emitido') ncPor[c.cbte_asoc_id] = (ncPor[c.cbte_asoc_id]||0) + Number(c.total);
-    if (rows.length) { const { data:mv } = await sb.from('movimientos').select('comprobante_id,monto,tipo').in('comprobante_id', rows.map(r=>r.id)); for (const m of mv||[]) cobros[m.comprobante_id] = (cobros[m.comprobante_id]||0) + Number(m.monto); }
+    if (rows.length) { const { data:mv } = await sb.from('movimientos').select('comprobante_id,monto,tipo').in('comprobante_id', rows.map(r=>r.id)); const asocDe = Object.fromEntries(rows.filter(c=>c.cbte_asoc_id).map(c=>[c.id, c.cbte_asoc_id]));
+      for (const m of mv||[]) { if (m.tipo==='ingreso') cobros[m.comprobante_id] = (cobros[m.comprobante_id]||0) + Number(m.monto);
+        else if (asocDe[m.comprobante_id]) devPor[asocDe[m.comprobante_id]] = (devPor[asocDe[m.comprobante_id]]||0) + Number(m.monto); } }
     draw();
   };
   const draw = () => {
@@ -835,15 +855,16 @@ async function vComprobantes(el){
       const vis = rows.filter(c => !st.estado || estadoDe(c) === st.estado);
       if (!vis.length) { $('#tabla',el).innerHTML = '<div class="empty">No hay comprobantes con ese estado en el período.</div>'; return; }
       const tot = vis.reduce((a,c)=>a+(ES_NC(c.tipo_cbte)?-1:1)*Number(c.total),0);
-      const pend = vis.filter(c=>estadoDe(c)==='acobrar').reduce((a,c)=>a+Number(c.total)-(ncPor[c.id]||0),0);
+      const pend = vis.filter(c=>['acobrar','parcial'].includes(estadoDe(c))).reduce((a,c)=>a+pendDe(c),0);
+      const favor = vis.filter(c=>estadoDe(c)==='saf').reduce((a,c)=>a-pendDe(c),0);
       $('#tabla',el).innerHTML = `<table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th class="hm">Unidad</th><th class="r">Total</th><th>Estado</th><th></th></tr></thead><tbody>${vis.map(c=>{
-        const ek = estadoDe(c), est = `<span class="badge ${EST[ek][1]}" ${ek==='error'?`title="${esc([...(c.arca_resp?.errores||[]),...(c.arca_resp?.observaciones||[])].join(' | '))}"`:''}>${EST[ek][0]}</span>`;
+        const ek = estadoDe(c), est = `<span class="badge ${EST[ek][1]}" ${ek==='error'?`title="${esc([...(c.arca_resp?.errores||[]),...(c.arca_resp?.observaciones||[])].join(' | '))}"`:''}>${EST[ek][0]}</span>${ek==='saf'?`<div class="num" style="font-size:12px;margin-top:2px">${money(-pendDe(c))}</div>`:ek==='parcial'?`<div class="mut num" style="font-size:12px;margin-top:2px">resta ${money(pendDe(c))}</div>`:''}`;
         return `<tr><td>${fdate(c.fecha)}</td><td><b>${ABREV[c.tipo_cbte]}</b> <span class="num">${nroCbte(c)}</span>${['homo','prueba'].includes(c.arca_resp?.ambiente)?` <span class="badge warn">${c.arca_resp.ambiente}</span>`:''}</td><td>${esc(M.cli[c.cliente_id]?.nombre)}</td><td class="hm">${uTag(c.unidad_id)}</td>
         <td class="r num">${ES_NC(c.tipo_cbte)?'−':''}${money(c.total)}</td><td>${est}</td><td style="white-space:nowrap">${c.cae?`<button class="btn sm" data-pdf="${c.id}">PDF</button> <button class="btn sm" data-wa="${c.id}" title="Enviar por WhatsApp">WhatsApp</button>`:''}
-        ${canWrite() && c.cae && !ES_NC(c.tipo_cbte) && ek!=='anulada' ? ` <button class="btn sm" data-nc="${c.id}">NC</button>`:''}
-        ${canWrite() && ek==='acobrar' ? ` <button class="btn sm" data-cob="${c.id}">Cobrar</button>`:''}
+        ${canWrite() && c.cae && !ES_NC(c.tipo_cbte) && !['anulada','saf'].includes(ek) ? ` <button class="btn sm" data-nc="${c.id}">NC</button>`:''}
+        ${canWrite() && ['acobrar','parcial'].includes(ek) ? ` <button class="btn sm" data-cob="${c.id}">Cobrar</button>`:''}
         ${canWrite() && !c.cae ? ` <button class="btn sm pri" data-re="${c.id}">Reintentar</button> <button class="btn sm danger" data-bo="${c.id}">Borrar</button>`:''}</td></tr>`; }).join('')}
-        <tr class="tot"><td colspan="2">${vis.length} comprobante${vis.length===1?'':'s'}</td><td class="hm"></td><td class="hm"></td><td class="r num">${money(tot)}</td><td colspan="2">${pend?`<span class="mut" style="font-weight:600">A cobrar: </span><span class="num">${money(pend)}</span>`:''}</td></tr></tbody></table>`;
+        <tr class="tot"><td colspan="2">${vis.length} comprobante${vis.length===1?'':'s'}</td><td class="hm"></td><td class="hm"></td><td class="r num">${money(tot)}</td><td colspan="2">${pend?`<span class="mut" style="font-weight:600">A cobrar: </span><span class="num">${money(pend)}</span>`:''}${favor?`<br><span class="mut" style="font-weight:600">Saldos a favor: </span><span class="num">${money(favor)}</span>`:''}</td></tr></tbody></table>`;
     } else {
       $('#tabla',el).innerHTML = `<table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Proveedor</th><th class="hm">Unidad</th><th class="r hm">Neto</th><th class="r hm">IVA</th><th class="r">Total</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr>
         <td>${fdate(c.fecha)}</td><td><b>${ABREV[c.tipo_cbte]||''}</b> <span class="num">${nroCbte(c)}</span></td><td>${esc(M.prov[c.proveedor_id]?.nombre)}</td><td class="hm">${uTag(c.unidad_id)}</td>
@@ -854,7 +875,7 @@ async function vComprobantes(el){
     $$('[data-pdf]',el).forEach(b=>b.onclick=()=>pdfComprobante(byId(b.dataset.pdf)).catch(fail));
     $$('[data-wa]',el).forEach(b=>b.onclick=()=>enviarWhatsApp(byId(b.dataset.wa)));
     $$('[data-nc]',el).forEach(b=>b.onclick=()=>notaCredito(byId(b.dataset.nc), load));
-    $$('[data-cob]',el).forEach(b=>b.onclick=()=>cobrarForm(byId(b.dataset.cob), load));
+    $$('[data-cob]',el).forEach(b=>b.onclick=()=>{ const c = byId(b.dataset.cob); cobrarForm(c, load, pendDe(c)); });
     $$('[data-re]',el).forEach(b=>b.onclick=async()=>{ b.disabled=true; b.textContent='…'; try { const r = await invokeArca({ action:'emitir', comprobante_id:Number(b.dataset.re) }); if (!r.ok) throw new Error([r.error,...(r.errores||[]),...(r.observaciones||[])].filter(Boolean).join(' | ')); exitoFactura(r.comprobante); load(); } catch(e){ fail(e); b.disabled=false; b.textContent='Reintentar'; } });
     $$('[data-bo]',el).forEach(b=>b.onclick=async()=>{ if(!await confirmar('¿Borrar este borrador sin CAE?'))return; const {error}=await sb.from('comprobantes').delete().eq('id',b.dataset.bo); error?fail(error):load(); });
     $$('[data-bc]',el).forEach(b=>b.onclick=async()=>{ if(!await confirmar('¿Borrar esta factura de compra? Los pagos vinculados quedan sin comprobante.'))return; await sb.from('movimientos').update({comprobante_id:null}).eq('comprobante_id',b.dataset.bc); const {error}=await sb.from('comprobantes').delete().eq('id',b.dataset.bc); error?fail(error):load(); });
@@ -872,15 +893,22 @@ async function vComprobantes(el){
       'Exento/No grav.':sg(c)*(Number(c.exento)+Number(c.no_gravado)), 'Perc. IVA':sg(c)*c.perc_iva, 'Perc. IIBB':sg(c)*c.perc_iibb, 'Otros trib.':sg(c)*c.otros_trib, Total:sg(c)*c.total, CAE:c.cae||'' })) }); };
   await load();
 }
-function cobrarForm(c, onDone){
-  const m = modal('Registrar cobro', `<div><b>${ABREV[c.tipo_cbte]} ${nroCbte(c)}</b> · ${esc(M.cli[c.cliente_id]?.nombre)} · <span class="num">${money(c.total)}</span></div>
-    <div class="grid g2"><label class="f">Fecha<input type="date" id="f" value="${hoy()}"></label><label class="f">Cobrado en<select id="cta">${optsCuentas(c.unidad_id, null, ['caja','banco','posnet'])}</select></label></div>`, { footer:'<button class="btn pri" id="ok">Registrar</button>' });
-  $('#ok',m).onclick = async () => { try { await registrarCobro(c, Number($('#cta',m).value), $('#f',m).value); m.close(); toast('Cobro registrado'); onDone?.(); } catch(e){ fail(e); } };
+async function cobrarForm(c, onDone, pendiente=null){
+  const pend = r2(pendiente ?? c.total); const saf = await cargarSaldosAFavor(c.unidad_id);
+  const m = modal('Registrar cobro', `<div><b>${ABREV[c.tipo_cbte]} ${nroCbte(c)}</b> · ${esc(M.cli[c.cliente_id]?.nombre)} · total <span class="num">${money(c.total)}</span>${pend < Number(c.total) ? ` · pendiente <b class="num">${money(pend)}</b>`:''}</div>
+    <div class="grid g2"><label class="f">Fecha<input type="date" id="f" value="${hoy()}"></label><label class="f">Importe<input id="imp" inputmode="decimal" value="${nf.format(pend)}" style="text-align:right"></label>
+    <label class="f" style="grid-column:1/-1">Cobrado en / forma de cancelación<select id="cta"><optgroup label="Cobrado en">${optsCuentas(c.unidad_id, null, ['caja','banco','posnet'])}</optgroup>${optsSaldosAFavor(saf, c.cliente_id)}</select></label></div>
+    <p class="mut" style="font-size:12.5px;margin:0">"Aplicar saldo a favor" usa un cobro anterior (por ejemplo, de una factura anulada con NC) sin registrar un ingreso nuevo en la caja.</p>`, { footer:'<button class="btn pri" id="ok">Registrar</button>' });
+  $('#ok',m).onclick = async () => { const imp = r2(parseNum($('#imp',m).value)); if (!(imp>0) || imp > pend + 0.009) return toast(`El importe debe ser mayor a 0 y hasta ${money(pend)}`, true);
+    const v = $('#cta',m).value;
+    try { if (v.startsWith('saf:')) { const a = await imputarSaldo(v.slice(4), c, imp); toast(`Saldo a favor aplicado: ${money(a)}`); }
+          else { await registrarCobro(c, Number(v), $('#f',m).value, false, imp); toast('Cobro registrado'); }
+          m.close(); onDone?.(); } catch(e){ fail(e); } };
 }
 function notaCredito(c, onDone){
   const m = modal('Nota de crédito', `<div>Sobre <b>${TIPOS[c.tipo_cbte]} ${nroCbte(c)}</b> · ${esc(M.cli[c.cliente_id]?.nombre)} · total <span class="num">${money(c.total)}</span></div>
     <label class="f">Importe a acreditar (total o parcial)<input id="imp" inputmode="decimal" value="${nf.format(c.total)}" style="text-align:right"></label>
-    <label class="f">¿Se devuelve dinero?<select id="dev"><option value="">No (solo anula el saldo)</option>${optsCuentas(c.unidad_id,null,['caja','banco','posnet'])}</select></label>
+    <label class="f">¿Se devuelve dinero?<select id="dev"><option value="">No se devuelve: si ya estaba cobrada queda como saldo a favor del cliente (para imputar a otra factura); si no, cancela lo pendiente</option><optgroup label="Sí, se devuelve desde">${optsCuentas(c.unidad_id,null,['caja','banco','posnet'])}</optgroup></select></label>
     <p class="mut" style="font-size:13px;margin:0">Si es parcial, se reducen todos los ítems en la misma proporción.</p>`, { footer:'<button class="btn pri" id="ok">Emitir nota de crédito</button>' });
   $('#ok',m).onclick = async () => {
     const imp = r2(parseNum($('#imp',m).value)); if (!(imp>0) || imp > Number(c.total)+0.001) return toast('Importe inválido', true);
@@ -1176,10 +1204,11 @@ async function saldosAFecha(hasta){
     const saldo = r2(fact - p.pagado - p.nc); if (Math.abs(saldo) > 0.009) provRows.push({ proveedor_id:Number(pid), saldo, sinFactura: fact === 0 && p.pagado > 0 });
   }
   // ventas a cobrar
-  const cob = {}; for (const m of cobros) if (m.tipo === 'ingreso') cob[m.comprobante_id] = (cob[m.comprobante_id]||0) + Number(m.monto);
-  const ncPor = {}; for (const c of ventas) if (ES_NC(c.tipo_cbte) && c.cbte_asoc_id) ncPor[c.cbte_asoc_id] = (ncPor[c.cbte_asoc_id]||0) + Number(c.total);
-  const aCobrar = ventas.filter(c=>!ES_NC(c.tipo_cbte)).map(c=>({ c, pend: r2(Number(c.total) - (cob[c.id]||0) - (ncPor[c.id]||0)) })).filter(x=>x.pend > 0.009);
-  return { provRows: provRows.sort((a,b)=>b.saldo-a.saldo), pendFact, aCobrar };
+  const ncPor = {}, asoc = {}; for (const c of ventas) if (ES_NC(c.tipo_cbte) && c.cbte_asoc_id) { ncPor[c.cbte_asoc_id] = (ncPor[c.cbte_asoc_id]||0) + Number(c.total); asoc[c.id] = c.cbte_asoc_id; }
+  const cob = {}, dev = {}; for (const m of cobros) { if (m.tipo === 'ingreso') cob[m.comprobante_id] = (cob[m.comprobante_id]||0) + Number(m.monto); else if (asoc[m.comprobante_id]) dev[asoc[m.comprobante_id]] = (dev[asoc[m.comprobante_id]]||0) + Number(m.monto); }
+  const saldos = ventas.filter(c=>!ES_NC(c.tipo_cbte)).map(c=>({ c, pend: r2(Number(c.total) - (ncPor[c.id]||0) - (cob[c.id]||0) + (dev[c.id]||0)) }));
+  const aCobrar = saldos.filter(x=>x.pend > 0.009), aFavor = saldos.filter(x=>x.pend < -0.009).map(x=>({ c:x.c, saldo:-x.pend }));
+  return { provRows: provRows.sort((a,b)=>b.saldo-a.saldo), pendFact, aCobrar, aFavor };
 }
 async function vResultados(el){
   const st = vResultados.st ||= { desde: iniMes(), hasta: finMes(), base:'dev' };
@@ -1246,6 +1275,7 @@ async function vResultados(el){
       <div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><b class="grow">Facturas de venta a cobrar</b><b class="num">${money(totCob)}</b></div>
         <div class="scroll" style="max-height:50vh"><table><thead><tr><th>Cliente</th><th>Comprobante</th><th class="hm">Unidad</th><th class="r">Pendiente</th></tr></thead><tbody>
         ${sal.aCobrar.map(x=>`<tr><td>${esc(M.cli[x.c.cliente_id]?.nombre)}</td><td>${ABREV[x.c.tipo_cbte]} ${nroCbte(x.c)}<div class="mut" style="font-size:12px">${fdate(x.c.fecha)}</div></td><td class="hm">${uTag(x.c.unidad_id)}</td><td class="r num">${money(x.pend)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nada pendiente de cobro</td></tr>'}
+        ${sal.aFavor.length?`<tr class="sec"><td colspan="4">Saldos a favor de clientes (cobros por imputar)</td></tr>${sal.aFavor.map(x=>`<tr><td>${esc(M.cli[x.c.cliente_id]?.nombre)}</td><td>de ${ABREV[x.c.tipo_cbte]} ${nroCbte(x.c)}<div class="mut" style="font-size:12px">${fdate(x.c.fecha)}</div></td><td class="hm">${uTag(x.c.unidad_id)}</td><td class="r num pos">${money(-x.saldo)}</td></tr>`).join('')}`:''}
         </tbody></table></div></div></div>
     <p class="mut" style="font-size:12px;margin-top:12px">Devengado: ventas por factura emitida y compras por factura recibida (fecha del comprobante); gastos sin factura de proveedor (sueldos, impuestos, B) por lo pagado. Percibido: lo efectivamente cobrado y pagado, que es lo que sirve para rendir la caja.</p>`;
   $('#xls',el).onclick = () => {
@@ -1255,6 +1285,7 @@ async function vResultados(el){
     catsUsadas('egreso').forEach(c=>push(c.nombre, u=>-(R[u].cats[c.id]||0))); push('TOTAL EGRESOS', u=>R[u].egresos); push('RESULTADO', u=>R[u].resultado);
     exportXLSX(`resultados_${dev?'devengado':'percibido'}_${st.desde}_${st.hasta}.xlsx`, { [dev?'EERR devengado':'Percibido']: filas,
       'Proveedores pendientes': sal.pendFact.map(x=>({ Proveedor:M.prov[x.proveedor_id]?.nombre, CUIT:M.prov[x.proveedor_id]?.cuit||'', Comprobante:`${ABREV[x.c.tipo_cbte]||''} ${nroCbte(x.c)}`, Fecha:x.c.fecha, Vto:x.c.vto||'', Días:x.dias, Pendiente:x.pend })),
+      'Saldos a favor clientes': sal.aFavor.map(x=>({ Cliente:M.cli[x.c.cliente_id]?.nombre, Origen:`${ABREV[x.c.tipo_cbte]} ${nroCbte(x.c)}`, Fecha:x.c.fecha, Unidad:M.u[x.c.unidad_id]?.nombre, 'Saldo a favor':x.saldo })),
       'Ventas a cobrar': sal.aCobrar.map(x=>({ Cliente:M.cli[x.c.cliente_id]?.nombre, Comprobante:`${ABREV[x.c.tipo_cbte]} ${nroCbte(x.c)}`, Fecha:x.c.fecha, Unidad:M.u[x.c.unidad_id]?.nombre, Pendiente:x.pend })),
       Movimientos: movs.map(r=>({ Fecha:r.fecha, Unidad:M.u[r.unidad_id]?.nombre, Tipo:r.tipo, Categoría:M.cat[r.categoria_id]?.nombre||'', Cuenta:M.cta[r.cuenta_id]?.nombre, Destino:M.cta[r.cuenta_destino_id]?.nombre||'', Proveedor:M.prov[r.proveedor_id]?.nombre||'', Descripción:r.descripcion||'', Importe:r.tipo==='egreso'?-Number(r.monto):Number(r.monto) })),
       'IVA Sociedad': [{ 'Débito fiscal':debito, 'Crédito fiscal':credito, 'Perc. IVA':percIva, 'Perc. IIBB':percIibb, 'Saldo técnico':r2(debito-credito) }] });
