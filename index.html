@@ -130,7 +130,7 @@ tr.sec td{background:#eef4f2;font-weight:800;color:var(--pri)}
   .items td{display:flex;flex-direction:column;gap:3px;padding:0;border:0}
   .items td::before{content:attr(data-l);font-size:11.5px;font-weight:700;color:var(--muted)}
   .items td[data-l="Producto / detalle"]{grid-column:1/-1;padding-right:44px}
-  .items td.sub{justify-content:flex-end;font-weight:800;text-align:right}
+  .items td.sub{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center;font-weight:800;font-size:16px}
   .items td.del{position:absolute;top:30px;right:0}
   .items td.del::before{content:none}
   .items td.aliq.hide{display:none!important}
@@ -570,7 +570,7 @@ function clienteForm(onSaved, c={}){
 const tipoPara = (unidad, condRec) => unidad==='SOC' ? ([1,6].includes(Number(condRec)) ? 1 : 6) : 11;
 
 async function vFacturar(el){
-  const st = { unidad:'SOC', cliente: S.clientes.find(c=>c.nombre==='Consumidor Final')?.id || S.clientes[0]?.id, items:[{ categoria_id: S.categorias.find(c=>c.tipo==='ingreso'&&c.resultado)?.id, descripcion:'', cantidad:1, precio:'' }], conIva:true, fecha:hoy(), cobro:'' };
+  const st = { unidad:'SOC', cliente: S.clientes.find(c=>c.nombre==='Consumidor Final')?.id || S.clientes[0]?.id, items:[{ categoria_id: (S.categorias.find(c=>c.nombre==='Atención médica') || S.categorias.find(c=>c.tipo==='ingreso'&&c.resultado))?.id, descripcion:'', cantidad:1, precio:'' }], conIva:true, fecha:hoy(), cobro:'' };
   const facturables = S.unidades.filter(u=>u.id!=='B');
   el.innerHTML = `<h1>Facturar</h1><p class="sub">Emite el comprobante en ARCA y registra el cobro en el mismo paso.</p>
     <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start" id="fgrid">
@@ -632,7 +632,7 @@ async function vFacturar(el){
   $('#fecha',el).onchange = e => st.fecha = e.target.value;
   $('#coniva',el).onchange = e => { st.conIva = e.target.checked; calc(); };
   $('#ncli',el).onclick = () => clienteForm(c => { st.cliente = c.id; drawCli(); drawItems(); });
-  $('#add',el).onclick = () => { st.items.push({ categoria_id:cats[0]?.id, descripcion:'', cantidad:1, precio:'' }); drawItems(); };
+  $('#add',el).onclick = () => { st.items.push({ categoria_id:(cats.find(c=>c.nombre==='Atención médica')||cats[0])?.id, descripcion:'', cantidad:1, precio:'' }); drawItems(); };
   $('#emitir',el).onclick = async () => {
     const { its, t } = calc(); const tp = tipo();
     if (!(t.total > 0) || its.some(i=>!(i.cantidad>0)||!(i.precio>0))) return toast('Revisá cantidades y precios', true);
