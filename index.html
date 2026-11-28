@@ -420,8 +420,9 @@ async function vInicio(el){
   let html = `<h1>Hola${S.perfil.nombre?', '+esc(S.perfil.nombre.split(' ')[0]):''}</h1><p class="sub">${new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>`;
   if (canWrite()) html += `<div class="row" style="margin-bottom:16px">
     <button class="btn pri" data-n="ingreso">+ Ingreso</button><button class="btn" data-n="egreso">− Egreso</button>
-    <button class="btn" data-n="transferencia">⇄ Transferencia</button><button class="btn" id="arq">Arqueo de caja</button>${isAdmin()?'<button class="btn" id="liqp">💳 Liquidación tarjeta</button>':''}
+    <button class="btn" data-n="transferencia">⇄ Transferencia</button><button class="btn" id="arq">Arqueo de caja</button><button class="btn" id="harq">Historial de arqueos</button>${isAdmin()?'<button class="btn" id="liqp">💳 Liquidación tarjeta</button>':''}
     <a class="btn" href="#/facturar">Facturar</a></div>`;
+  if (!canWrite()) html += `<div class="row" style="margin-bottom:16px"><button class="btn" id="harq">Historial de arqueos</button></div>`;
   html += `<h2>Saldos ${S.rol==='mostrador'?'de caja':''}</h2><div class="grid g4" style="margin-bottom:22px">`;
   for (const u of S.unidades) { const ss = porU[u.id]; if (!ss) continue;
     html += `<div class="card"><div style="margin-bottom:8px">${uTag(u.id)}</div>${ss.map(s=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span class="mut">${esc(s.nombre)}</span><b class="num ${s.saldo<0?'neg':''}">${money(s.saldo)}</b></div>`).join('')}</div>`; }
@@ -447,9 +448,39 @@ async function vInicio(el){
   el.innerHTML = html;
   $$('[data-n]', el).forEach(b => b.onclick = () => movForm({ tipo:b.dataset.n }, route));
   if ($('#arq', el)) $('#arq', el).onclick = () => arqueo(saldos.filter(s=>s.tipo==='caja'));
+  if ($('#harq', el)) $('#harq', el).onclick = historialArqueos;
   if ($('#liqp', el)) $('#liqp', el).onclick = () => { const p = S.cuentas.find(c=>c.tipo==='posnet'&&c.activa); p ? liquidacionPosnet(p, route) : toast('No hay cuenta de posnet', true); };
 }
 
+async function historialArqueos(){
+  const { data:aq, error } = await sb.from('arqueos').select('*').order('fecha',{ascending:false}).limit(300); if (error) return fail(error);
+  const m = modal('Historial de arqueos', `<div class="scroll"><table><thead><tr><th>Fecha y hora</th><th>Usuario</th><th class="r">Sistema</th><th class="r">Contado</th><th class="r">Diferencia</th><th>Detalle / observaciones</th><th></th></tr></thead><tbody>
+    ${aq.map(a=>{ const d = Number(a.diferencia)||0, ok = Math.abs(d) < 0.01;
+      const det = (a.detalle||[]).filter(x=>x.contado!==null).map(x=>`${esc(x.nombre)}: ${money(x.contado)} <span class="${Math.abs(x.contado-x.sistema)<0.01?'mut':'neg'}">(${money(x.contado-x.sistema)})</span>`).join('<br>');
+      return `<tr><td style="white-space:nowrap">${new Date(a.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}</td><td>${esc(a.email||'')}</td>
+      <td class="r num">${money(a.total_sistema)}</td><td class="r num">${money(a.total_contado)}</td>
+      <td class="r num"><span class="badge ${ok?'ok':d<0?'err':'warn'}">${ok?'Cierra':d<0?'Faltante':'Sobrante'}</span><div class="${ok?'mut':d<0?'neg':''}">${money(d)}</div></td>
+      <td style="font-size:12.5px">${det}${a.observaciones?`<div class="mut" style="margin-top:3px">“${esc(a.observaciones)}”</div>`:''}</td>
+      <td>${ok?'':a.ajuste_mov_id?'<span class="badge ok">Ajustado</span>':isAdmin()?`<button class="btn sm" data-aj="${a.id}">Registrar ajuste</button>`:'<span class="badge">Sin ajustar</span>'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Todavía no hay arqueos.</td></tr>'}
+    </tbody></table></div>`, { wide:true, footer:'<button class="btn" id="x">Exportar Excel</button>' });
+  $('#x',m).onclick = () => exportXLSX('arqueos_caja.xlsx', { Arqueos: aq.map(a=>({ Fecha:new Date(a.fecha).toLocaleString('es-AR'), Usuario:a.email||'', Sistema:Number(a.total_sistema), Contado:Number(a.total_contado), Diferencia:Number(a.diferencia), Observaciones:a.observaciones||'', Ajustado:a.ajuste_mov_id?'Sí':'No' })) });
+  $$('[data-aj]',m).forEach(b=>b.onclick=()=>ajusteArqueo(aq.find(a=>a.id==b.dataset.aj), ()=>{ m.close(); historialArqueos(); }));
+}
+function ajusteArqueo(a, onDone){
+  const d = r2(a.diferencia), cajas = (a.detalle||[]);
+  const sugerida = cajas.find(x=>x.contado!==null && Math.abs(x.contado-x.sistema)>0.009) || cajas[0];
+  const m = modal(d<0?'Registrar faltante de caja':'Registrar sobrante de caja', `<p style="margin:0">El arqueo del ${new Date(a.fecha).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})} dio una diferencia de <b class="num ${d<0?'neg':''}">${money(d)}</b>. Al registrar el ajuste, el saldo de la caja queda igual al contado. Va a la categoría "Faltantes / sobrantes de caja".</p>
+    <div class="grid g2"><label class="f">Caja<select id="cj">${cajas.map(x=>`<option value="${x.cuenta_id}" ${x===sugerida?'selected':''}>${esc(x.nombre)}${x.contado!==null?` (dif. ${money(x.contado-x.sistema)})`:''}</option>`).join('')}</select></label>
+    <label class="f">Importe<input id="im" inputmode="decimal" value="${nf.format(Math.abs(d))}" style="text-align:right"></label></div>
+    <label class="f">Motivo<input id="mo" value="${esc(a.observaciones||'')}" placeholder="Ej.: vuelto mal dado, gasto sin comprobante…"></label>`, { footer:`<button class="btn pri" id="ok">Registrar ${d<0?'faltante':'sobrante'}</button>` });
+  $('#ok',m).onclick = async () => { const imp = r2(parseNum($('#im',m).value)); if (!(imp>0)) return toast('Importe inválido', true);
+    const cta = M.cta[$('#cj',m).value];
+    const { data:mv, error } = await sb.from('movimientos').insert({ tipo: d<0?'egreso':'ingreso', fecha:hoy(), unidad_id:cta.unidad_id, cuenta_id:cta.id,
+      categoria_id:S.categorias.find(x=>x.nombre==='Faltantes / sobrantes de caja')?.id, monto:imp, descripcion:`Ajuste arqueo ${new Date(a.fecha).toLocaleDateString('es-AR')}${$('#mo',m).value?' - '+$('#mo',m).value:''}` }).select().single();
+    if (error) return fail(error);
+    await sb.from('arqueos').update({ ajuste_mov_id: mv.id }).eq('id', a.id);
+    m.close(); toast('Ajuste registrado'); onDone?.(); };
+}
 function arqueo(cajas){
   const m = modal('Arqueo de caja', `<p class="sub" style="margin:0">Contá el efectivo de cada caja e ingresá el importe. Si el efectivo está todo junto, usá solo el total.</p>
     <table><thead><tr><th>Caja</th><th class="r">Sistema</th><th class="r">Contado</th><th class="r">Dif.</th></tr></thead><tbody>
@@ -463,7 +494,7 @@ function arqueo(cajas){
   $$('.cnt', m).forEach(i => i.oninput = () => upd(true)); $('#ctot', m).oninput = () => upd(false);
   $('#garq', m).onclick = async () => { const ct = parseNum($('#ctot',m).value); if (!$('#ctot',m).value) return toast('Ingresá el total contado', true);
     const detalle = $$('tr[data-id]', m).map(tr=>{ const c=cajas.find(x=>String(x.cuenta_id)===tr.dataset.id); return { cuenta_id:c.cuenta_id, nombre:c.nombre, sistema:c.saldo, contado:$('.cnt',tr).value===''?null:parseNum($('.cnt',tr).value) }; });
-    const { error } = await sb.from('arqueos').insert({ detalle, total_sistema:r2(sist), total_contado:r2(ct), diferencia:r2(ct-sist), observaciones:$('#obs',m).value });
+    const { error } = await sb.from('arqueos').insert({ email:S.user.email, detalle, total_sistema:r2(sist), total_contado:r2(ct), diferencia:r2(ct-sist), observaciones:$('#obs',m).value });
     if (error) return fail(error); m.close(); toast(Math.abs(ct-sist)<0.01 ? 'Arqueo guardado: la caja cierra.' : `Arqueo guardado con diferencia de ${money(ct-sist)}`); };
 }
 
