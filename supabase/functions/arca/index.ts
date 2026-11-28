@@ -128,6 +128,24 @@ async function emitir(cbteId: number) {
   if (c.clase !== "venta") throw new Error("Solo se emiten comprobantes de venta");
   if (c.cae) return { ok: true, comprobante: c, mensaje: "Ya tenía CAE" };
   const { data: u } = await sb.from("unidades").select("*").eq("id", c.unidad_id).single();
+
+  // ---- MODO PRUEBA: no llama a ARCA; numera correlativo y simula un CAE (sin validez fiscal)
+  const { data: mp } = await sb.from("config").select("valor").eq("clave", "modo_prueba").maybeSingle();
+  if (mp?.valor?.activo) {
+    const pv = u?.pto_vta || 99;
+    const { data: ult } = await sb.from("comprobantes").select("numero").eq("clase", "venta").eq("unidad_id", c.unidad_id)
+      .eq("tipo_cbte", c.tipo_cbte).not("numero", "is", null).order("numero", { ascending: false }).limit(1);
+    const nroP = (ult?.[0]?.numero || 0) + 1;
+    const caeP = "99" + String(Date.now()).slice(-12);
+    const v = new Date(c.fecha + "T12:00:00Z"); v.setUTCDate(v.getUTCDate() + 10);
+    const { data: upd, error: e3 } = await sb.from("comprobantes").update({
+      numero: nroP, pto_vta: pv, cae: caeP, cae_vto: v.toISOString().slice(0, 10), estado: "emitido",
+      arca_resp: { resultado: "A", ambiente: "prueba", errores: [], observaciones: ["Modo prueba: CAE simulado, sin validez fiscal"] },
+    }).eq("id", c.id).select().single();
+    if (e3) throw new Error(e3.message);
+    return { ok: true, comprobante: upd, observaciones: [] };
+  }
+
   if (!u?.cuit || !u?.pto_vta) throw new Error(`Configurar CUIT y punto de venta de ${c.unidad_id}`);
   const amb = (u.arca_ambiente || "homo") as Amb;
   const a = await getTA(u.id, String(u.cuit).replace(/\D/g, ""), amb);

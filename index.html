@@ -103,6 +103,7 @@ tr.sec td{background:#eef4f2;font-weight:800;color:var(--pri)}
 #toast div{background:#17201f;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:var(--sh);max-width:90vw}
 #toast div.err{background:var(--danger)}
 .fab{display:none}
+.banner-prueba{background:#fff4d6;border-bottom:1px solid #f0d58a;color:#7a5200;padding:8px 26px;font-weight:700;font-size:13.5px}
 .login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#1b3420,#2f5d34)}
 .login .card{width:100%;max-width:380px;padding:26px}
 .login img{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;margin:0 auto 10px}
@@ -150,6 +151,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 const SB_URL = 'https://vuxfezepvdqporqqlihp.supabase.co';
 const SB_KEY = 'sb_publishable_Ozd2hw5qo2RIkfC6kh9-TQ_I_wPlJlf';
 const INACTIVIDAD_MIN = 30;   // cierre de sesión automático
+const HASH_TYPE = new URLSearchParams(location.hash.slice(1)).get('type');   // invite | recovery
 const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 
 /* ====================== ESTADO Y UTILIDADES ====================== */
@@ -177,6 +179,7 @@ const parseNum = v => {
   const n = Number(s) || 0; return neg ? -Math.abs(n) : n;
 };
 const isAdmin = () => S.rol === 'admin';
+const prueba = () => !!S.config.modo_prueba?.activo;
 const canWrite = () => ['admin','mostrador'].includes(S.rol);
 const canSee = () => ['admin','estudio'].includes(S.rol);
 const uColor = id => `var(--u-${id}, #555)`;
@@ -271,13 +274,14 @@ function renderLogin(msg=''){
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
     error ? fail(error) : toast('Te enviamos un mail para restablecer la contraseña'); };
 }
-sb.auth.onAuthStateChange((ev) => {
-  if (ev === 'PASSWORD_RECOVERY') {
-    const m = modal('Nueva contraseña', `<label class="f">Contraseña nueva (mín. 10 caracteres)<input type="password" id="np" minlength="10"></label>`, { footer:'<button class="btn pri" id="gnp">Guardar</button>' });
-    $('#gnp', m).onclick = async () => { const p=$('#np',m).value; if(p.length<10) return toast('Mínimo 10 caracteres', true);
-      const { error } = await sb.auth.updateUser({ password:p }); if (error) return fail(error); m.close(); toast('Contraseña actualizada'); boot(); };
-  }
-});
+function cambiarPass(primeraVez=false){
+  const m = modal(primeraVez ? 'Elegí tu contraseña' : 'Cambiar contraseña', `${primeraVez?'<p class="sub" style="margin:0">Bienvenido/a. Elegí una contraseña para entrar a la app.</p>':''}
+    <label class="f">Contraseña nueva (mínimo 10 caracteres)<input type="password" id="np" minlength="10" autocomplete="new-password"></label>
+    <label class="f">Repetila<input type="password" id="np2" autocomplete="new-password"></label>`, { footer:'<button class="btn pri" id="gnp">Guardar</button>' });
+  $('#gnp', m).onclick = async () => { const p=$('#np',m).value; if(p.length<10) return toast('Mínimo 10 caracteres', true); if(p!==$('#np2',m).value) return toast('Las contraseñas no coinciden', true);
+    const { error } = await sb.auth.updateUser({ password:p }); if (error) return fail(error); m.close(); toast('Contraseña guardada'); history.replaceState(null,'',location.pathname+'#/inicio'); boot(); };
+}
+sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') cambiarPass(true); });
 let tInact;
 function vigilarInactividad(){
   const reset = () => { clearTimeout(tInact); tInact = setTimeout(async () => { await sb.auth.signOut(); renderLogin('Se cerró la sesión por inactividad.'); }, INACTIVIDAD_MIN*60000); };
@@ -292,6 +296,16 @@ async function boot(){
   if (!S.rol) { $('#app').innerHTML = `<div class="login"><div class="card"><h2>Usuario pendiente de habilitación</h2><p class="sub">Tu usuario (${esc(S.user.email)}) todavía no tiene un rol asignado. Pedile al administrador que te habilite.</p><button class="btn" id="so">Salir</button></div></div>`; $('#so').onclick=async()=>{await sb.auth.signOut();renderLogin()}; return; }
   try { await loadMaestros(); } catch (e) { return fail(e); }
   renderShell(); vigilarInactividad(); route();
+  if (['invite','recovery'].includes(HASH_TYPE)) cambiarPass(true);
+}
+
+function sugerencia(){
+  const pant = VIEWS.find(v=>v[0]===((location.hash.match(/^#\/(\w+)/)||[])[1]||'inicio'))?.[1] || '';
+  const m = modal('💬 Enviar sugerencia', `<p class="sub" style="margin:0">¿Qué cambiarías, qué falta o qué no funcionó? Llega directo a Gustavo.</p>
+    <label class="f">Pantalla<input id="sp" value="${esc(pant)}"></label><label class="f">Sugerencia<textarea id="st" rows="5" placeholder="Ej.: al facturar me gustaría poder…"></textarea></label>`, { footer:'<button class="btn pri" id="ok">Enviar</button>' });
+  setTimeout(()=>$('#st',m).focus(),50);
+  $('#ok',m).onclick = async () => { const t=$('#st',m).value.trim(); if(!t) return toast('Escribí la sugerencia', true);
+    const { error } = await sb.from('sugerencias').insert({ texto:t, pantalla:$('#sp',m).value, email:S.user.email }); if (error) return fail(error); m.close(); toast('¡Gracias! Sugerencia enviada'); };
 }
 
 /* ====================== SHELL / ROUTER ====================== */
@@ -316,14 +330,18 @@ function renderShell(){
     <aside class="side" id="side">
       <div class="brand"><img src="${logo()}" alt=""><div><b>MD Vet</b><small>Gestión</small></div></div>
       <nav class="nav">${VIEWS.filter(v=>v[2]()).map(([id,t])=>`<a href="#/${id}" data-v="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[id]}</svg>${t}</a>`).join('')}</nav>
-      <div class="who">${esc(S.perfil.nombre || S.user.email)}<br>${ROL_TXT[S.rol]}<br><button class="btn sm" id="salir">Cerrar sesión</button></div>
+      <button class="btn sm" id="sug" style="margin:14px 8px 0;background:var(--lima);border-color:var(--lima);color:#1b3420">💬 Enviar sugerencia</button>
+      <div class="who">${esc(S.perfil.nombre || S.user.email)}<br>${ROL_TXT[S.rol]}<br><div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" id="cpass">Contraseña</button><button class="btn sm" id="salir">Salir</button></div></div>
     </aside>
     <div>
       <div class="top"><button id="hb" aria-label="Menú">☰</button><img src="${logo()}" alt=""><b id="ttl">MD Vet</b></div>
+      ${prueba()?'<div class="banner-prueba">🧪 MODO PRUEBA — las facturas tienen un CAE simulado y no tienen validez fiscal. Los datos se van a borrar al terminar.</div>':''}
       <main id="view"></main>
     </div>
   </div>${canWrite()?'<button class="fab" id="fab" aria-label="Nuevo movimiento">+</button>':''}`;
   $('#salir').onclick = async () => { await sb.auth.signOut(); renderLogin(); };
+  $('#cpass').onclick = () => cambiarPass(false);
+  $('#sug').onclick = sugerencia;
   $('#hb').onclick = () => $('#side').classList.toggle('open');
   $$('.nav a').forEach(a => a.onclick = () => $('#side').classList.remove('open'));
   if ($('#fab')) $('#fab').onclick = () => movForm({}, route);
@@ -621,7 +639,7 @@ async function vFacturar(el){
     const lines = tp===1 ? [['Neto gravado', netoGravado(t)], ...IVA_LINES.filter(([k])=>t[k]).map(([k,l])=>[l,t[k]]), ...(t.exento?[['Exento',t.exento]]:[])]
       : tp===6 ? [['IVA contenido (Ley 27.743)', ivaDe(t)], ['Otros imp. nac. indirectos', 0]] : [];
     $('#totales',el).innerHTML = lines.map(([k,v])=>`<div class="row" style="justify-content:space-between"><span class="mut">${k}</span><span class="num">${money(v)}</span></div>`).join('') + `<div class="row" style="justify-content:space-between;font-size:22px;font-weight:800;margin-top:6px"><span>Total</span><span class="num">${money(t.total)}</span></div>`;
-    const u = M.u[st.unidad]; $('#amb',el).innerHTML = !u.cuit || !u.pto_vta ? '⚠ Falta configurar CUIT y punto de venta' : u.arca_ambiente==='prod' ? `ARCA producción · CUIT ${esc(u.cuit)} · PV ${u.pto_vta}` : `<b style="color:var(--warn)">ARCA HOMOLOGACIÓN (pruebas, sin validez fiscal)</b>`;
+    const u = M.u[st.unidad]; $('#amb',el).innerHTML = prueba() ? '<b style="color:var(--warn)">🧪 MODO PRUEBA: se genera un CAE simulado, sin validez fiscal</b>' : !u.cuit || !u.pto_vta ? '⚠ Falta configurar CUIT y punto de venta' : u.arca_ambiente==='prod' ? `ARCA producción · CUIT ${esc(u.cuit)} · PV ${u.pto_vta}` : `<b style="color:var(--warn)">ARCA HOMOLOGACIÓN (pruebas, sin validez fiscal)</b>`;
     return { its, t };
   };
   const drawCli = () => { $('#cliente',el).innerHTML = S.clientes.map(c=>`<option value="${c.id}" ${c.id==st.cliente?'selected':''}>${esc(c.nombre)}${c.doc_nro&&c.doc_nro!=='0'?' · '+esc(c.doc_nro):''}</option>`).join('');
@@ -778,7 +796,7 @@ async function buildPdf(c){
   d.setFontSize(7.5); d.text('Esta Agencia no se responsabiliza por los datos ingresados en el detalle de la operación', X+38, qy+19);
   // Ley CABA 2696: comprobantes a consumidores finales
   if (CF) { d.setFont('helvetica','bold'); d.setFontSize(9.5); d.text('Teléfono Gratuito CABA, Área de Defensa y Protección al Consumidor: 147', X+38, qy+27); d.setFont('helvetica','normal'); }
-  if (c.arca_resp?.ambiente === 'homo') { d.setTextColor(200,0,0); d.setFontSize(30); d.text('HOMOLOGACIÓN - SIN VALIDEZ', W/2, 160, { align:'center', angle:30 }); d.setTextColor(0); }
+  if (['homo','prueba'].includes(c.arca_resp?.ambiente)) { d.setTextColor(200,0,0); d.setFontSize(30); d.text(c.arca_resp.ambiente==='prueba'?'PRUEBA - SIN VALIDEZ FISCAL':'HOMOLOGACIÓN - SIN VALIDEZ', W/2, 160, { align:'center', angle:30 }); d.setTextColor(0); }
   const nombre = `${ABREV[c.tipo_cbte].replace(' ','')}_${nroCbte(c)}.pdf`;
   return { doc:d, blob:d.output('blob'), nombre };
 }
@@ -811,7 +829,7 @@ async function vComprobantes(el){
     if (st.tab === 'venta') {
       $('#tabla',el).innerHTML = `<table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th class="hm">Unidad</th><th class="r">Total</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(c=>{
         const est = c.estado==='emitido' ? (cobros[c.id] ? '<span class="badge ok">Cobrado</span>' : ES_NC(c.tipo_cbte) ? '<span class="badge ok">Emitida</span>' : '<span class="badge warn">A cobrar</span>') : c.estado==='error' ? `<span class="badge err" title="${esc([...(c.arca_resp?.errores||[]),...(c.arca_resp?.observaciones||[])].join(' | '))}">Error ARCA</span>` : `<span class="badge">${esc(c.estado)}</span>`;
-        return `<tr><td>${fdate(c.fecha)}</td><td><b>${ABREV[c.tipo_cbte]}</b> <span class="num">${nroCbte(c)}</span>${c.arca_resp?.ambiente==='homo'?' <span class="badge warn">homo</span>':''}</td><td>${esc(M.cli[c.cliente_id]?.nombre)}</td><td class="hm">${uTag(c.unidad_id)}</td>
+        return `<tr><td>${fdate(c.fecha)}</td><td><b>${ABREV[c.tipo_cbte]}</b> <span class="num">${nroCbte(c)}</span>${['homo','prueba'].includes(c.arca_resp?.ambiente)?` <span class="badge warn">${c.arca_resp.ambiente}</span>`:''}</td><td>${esc(M.cli[c.cliente_id]?.nombre)}</td><td class="hm">${uTag(c.unidad_id)}</td>
         <td class="r num">${ES_NC(c.tipo_cbte)?'−':''}${money(c.total)}</td><td>${est}</td><td style="white-space:nowrap">${c.cae?`<button class="btn sm" data-pdf="${c.id}">PDF</button> <button class="btn sm" data-wa="${c.id}" title="Enviar por WhatsApp">WhatsApp</button>`:''}
         ${canWrite() && c.cae && !ES_NC(c.tipo_cbte) ? ` <button class="btn sm" data-nc="${c.id}">NC</button>`:''}
         ${canWrite() && c.cae && !cobros[c.id] && !ES_NC(c.tipo_cbte) ? ` <button class="btn sm" data-cob="${c.id}">Cobrar</button>`:''}
@@ -1235,7 +1253,7 @@ async function vResultados(el){
 /* ====================== CONFIGURACIÓN ====================== */
 async function vConfig(el){
   const st = vConfig.st ||= { tab:'unidades' };
-  const tabs = [['unidades','Unidades / ARCA'],['productos','Productos y servicios'],['cuentas','Cuentas'],['categorias','Categorías'],['clientes','Clientes'],['usuarios','Usuarios'],['general','Logo y datos'],['auditoria','Auditoría']];
+  const tabs = [['unidades','Unidades / ARCA'],['productos','Productos y servicios'],['cuentas','Cuentas'],['categorias','Categorías'],['clientes','Clientes'],['usuarios','Usuarios'],['general','Logo y datos'],['sugerencias','Sugerencias'],['prueba','Modo prueba'],['auditoria','Auditoría']];
   el.innerHTML = `<h1>Configuración</h1><div class="tabs">${tabs.map(([k,t])=>`<button data-t="${k}" class="${st.tab===k?'on':''}">${t}</button>`).join('')}</div><div id="c"></div>`;
   $$('.tabs button',el).forEach(b=>b.onclick=()=>{ st.tab=b.dataset.t; vConfig(el); });
   const c = $('#c',el);
@@ -1323,6 +1341,42 @@ async function vConfig(el){
       <p class="mut" style="font-size:13px">Se usa en la app y en las facturas PDF.</p></div>`;
     $('#lg',c).onchange = e => { const f = e.target.files[0]; if (!f) return; const img = new Image(); img.onload = async () => { const s = Math.min(1, 400/Math.max(img.width,img.height)); const cv = document.createElement('canvas'); cv.width = img.width*s; cv.height = img.height*s; const cx = cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(img,0,0,cv.width,cv.height);
       const data = cv.toDataURL('image/jpeg', .9); const { error } = await sb.from('config').upsert({ clave:'logo', valor:{ data } }); if (error) return fail(error); await loadMaestros(); renderShell(); location.hash = '#/config'; route(); toast('Logo actualizado'); }; img.src = URL.createObjectURL(f); };
+  }
+  if (st.tab === 'sugerencias') {
+    const { data:sg, error } = await sb.from('sugerencias').select('*').order('creado',{ascending:false}); if (error) throw error;
+    const EST = { nueva:'Nueva', vista:'Vista', hecha:'Hecha', descartada:'Descartada' };
+    c.innerHTML = `<div class="row" style="margin-bottom:10px"><span class="mut grow">${sg.length} sugerencias</span><button class="btn" id="xls">Exportar Excel</button></div>
+      <div class="card tight scroll"><table><thead><tr><th>Fecha</th><th>Quién</th><th>Pantalla</th><th>Sugerencia</th><th>Estado</th></tr></thead><tbody>${sg.map(x=>`<tr><td style="white-space:nowrap">${new Date(x.creado).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}</td><td>${esc(x.email||'')}</td><td>${esc(x.pantalla||'')}</td><td style="white-space:pre-wrap">${esc(x.texto)}</td>
+      <td><select data-id="${x.id}" style="width:auto">${Object.entries(EST).map(([k,v])=>`<option value="${k}" ${x.estado===k?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Todavía no hay sugerencias.</td></tr>'}</tbody></table></div>`;
+    $$('select[data-id]',c).forEach(sl=>sl.onchange=async()=>{ const { error } = await sb.from('sugerencias').update({ estado:sl.value }).eq('id', sl.dataset.id); error?fail(error):toast('Actualizado'); });
+    $('#xls',c).onclick = () => exportXLSX('sugerencias_mdvet.xlsx', { Sugerencias: sg.map(x=>({ Fecha:x.creado.slice(0,16).replace('T',' '), Usuario:x.email, Pantalla:x.pantalla, Sugerencia:x.texto, Estado:EST[x.estado] })) });
+  }
+  if (st.tab === 'prueba') {
+    c.innerHTML = `<div class="card" style="margin-bottom:14px"><h2>Modo prueba: ${prueba()?'<span class="badge warn">ACTIVO</span>':'<span class="badge ok">DESACTIVADO</span>'}</h2>
+      <p style="margin:0 0 10px">Con el modo prueba activo, las facturas <b>no se envían a ARCA</b>: se numeran en forma correlativa con un CAE simulado y el PDF sale con la marca "PRUEBA – SIN VALIDEZ FISCAL". Arriba de todas las pantallas se ve un aviso amarillo.</p>
+      <button class="btn ${prueba()?'':'pri'}" id="tg">${prueba()?'Desactivar modo prueba (pasar a facturación real)':'Activar modo prueba'}</button></div>
+      <div class="card" style="border-color:var(--danger)"><h2 style="color:var(--danger)">Borrar todos los datos de prueba</h2>
+      <p style="margin:0 0 10px">Elimina <b>todos</b> los movimientos, comprobantes, PDFs, extractos, arqueos y la auditoría. No se puede deshacer. Solo funciona con el modo prueba activo.</p>
+      <label class="row" style="gap:8px;margin-bottom:10px"><input type="checkbox" id="bm"> Borrar también clientes, proveedores y productos (si no, se conservan para el uso real)</label>
+      <label class="f" style="max-width:320px">Escribí BORRAR para confirmar<input id="cf"></label>
+      <button class="btn" id="go" style="margin-top:10px;background:var(--danger);border-color:var(--danger);color:#fff" ${prueba()?'':'disabled'}>Borrar datos de prueba</button></div>`;
+    $('#tg',c).onclick = async () => {
+      if (prueba() && !(await confirmar('Al desactivar el modo prueba, las facturas se emiten en ARCA con validez fiscal (según el ambiente de cada unidad). ¿Confirmás?'))) return;
+      const { error } = await sb.from('config').upsert({ clave:'modo_prueba', valor:{ activo:!prueba() } }); if (error) return fail(error);
+      await loadMaestros(); renderShell(); route(); toast(prueba()?'Modo prueba activado':'Modo prueba desactivado'); };
+    $('#go',c).onclick = async () => {
+      if ($('#cf',c).value.trim().toUpperCase() !== 'BORRAR') return toast('Escribí BORRAR para confirmar', true);
+      if (!(await confirmar('Se van a borrar definitivamente todos los datos cargados. ¿Seguro?'))) return;
+      const b = $('#go',c); b.disabled = true; b.textContent = 'Borrando…';
+      try {
+        // PDFs guardados (para WhatsApp)
+        for (const u of S.unidades) { const { data:meses } = await sb.storage.from('comprobantes').list(u.id, { limit:1000 });
+          for (const mm of meses||[]) { const { data:fs } = await sb.storage.from('comprobantes').list(`${u.id}/${mm.name}`, { limit:1000 });
+            const paths = (fs||[]).map(f=>`${u.id}/${mm.name}/${f.name}`); if (paths.length) await sb.storage.from('comprobantes').remove(paths); } }
+        const { data, error } = await sb.rpc('reset_datos_prueba', { borrar_maestros: $('#bm',c).checked }); if (error) throw error;
+        await loadMaestros(); toast(`Listo: se borraron ${data.movimientos} movimientos y ${data.comprobantes} comprobantes`); vConfig(el);
+      } catch(e){ fail(e); b.disabled=false; b.textContent='Borrar datos de prueba'; }
+    };
   }
   if (st.tab === 'auditoria') {
     const { data:a, error } = await sb.from('auditoria').select('*').order('momento',{ascending:false}).limit(200); if (error) throw error;
