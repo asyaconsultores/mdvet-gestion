@@ -1,0 +1,1328 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdn.sheetjs.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdn.jsdelivr.net https://cdn.sheetjs.com; worker-src 'self' blob:;">
+<title>MD Vet · Gestión</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f5d34">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f5f4; --panel:#fff; --ink:#17201f; --muted:#5f6d6b; --line:#dfe5e3;
+  --pri:#2f5d34; --pri-2:#3d7444; --pri-soft:#edf4e3; --lima:#a8c95a; --danger:#b42318; --ok:#16794c; --warn:#a15c07;
+  --u-SOC:#2f5d34; --u-DIEGO:#2456a6; --u-MARIELA:#7a3aa8; --u-B:#a15c07;
+  --r:12px; --sh:0 1px 2px rgba(16,24,22,.06),0 4px 14px rgba(16,24,22,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.num{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+a{color:var(--pri)}
+/* layout */
+.shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.side{background:#1b3420;color:#dde9d8;padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
+.brand img{width:40px;height:40px;border-radius:10px;object-fit:cover;background:#fff}
+.brand b{display:block;font-size:16px;color:#fff;letter-spacing:.2px}
+.brand small{color:#8fb1ab;font-size:12px}
+.nav a{display:flex;gap:10px;align-items:center;padding:9px 12px;border-radius:9px;color:#cfe0dc;text-decoration:none;font-weight:600}
+.nav a:hover{background:#26472b}
+.nav a.on{background:#365f3b;color:#fff;box-shadow:inset 3px 0 0 var(--lima)}
+.nav svg{width:18px;height:18px;flex:none;opacity:.9}
+.side .who{margin-top:auto;font-size:12px;color:#8fb1ab;padding:8px}
+.side .who button{margin-top:6px}
+main{padding:22px 26px 90px;max-width:1280px;width:100%}
+.top{display:none}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.2px}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--muted);margin:0 0 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.grow{flex:1}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh)}
+.card.tight{padding:0;overflow:hidden}
+.kpi small{display:block;color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.kpi .v{font-size:20px;font-weight:700;margin-top:4px}
+.unit-tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff;background:var(--c,#555)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c);display:inline-block}
+.pos{color:var(--ok)} .neg{color:var(--danger)} .mut{color:var(--muted)}
+/* forms */
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:700;color:var(--muted);min-width:0}
+input,select,textarea{border:1px solid #cdd6d3;border-radius:9px;padding:9px 10px;background:#fff;min-width:0;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid #c5dc95;border-color:var(--pri)}
+input[type=checkbox],input[type=radio]{width:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:#b9c6c2}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:var(--pri-2)}
+.btn.danger{color:var(--danger)}
+.btn.sm{padding:5px 9px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.55;cursor:default}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:8px 14px;font-weight:700;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--pri);color:#fff}
+/* tables */
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);background:#f7f9f8;position:sticky;top:0}
+td.r,th.r{text-align:right}
+tr.tot td{font-weight:800;background:#f7f9f8}
+tr.sec td{background:#eef4f2;font-weight:800;color:var(--pri)}
+.scroll{overflow:auto;max-height:68vh}
+.list .it{display:grid;grid-template-columns:88px 1fr auto;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);align-items:center}
+.list .it:hover{background:#fafcfb}
+.list .it .d{font-size:13px;color:var(--muted)}
+.list .it .t{font-weight:700}
+.list .it .m{text-align:right}
+.badge{font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:#eef2f1;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.badge.ok{background:#e2f5ea;color:var(--ok)} .badge.err{background:#fde8e6;color:var(--danger)} .badge.warn{background:#fdf1dc;color:var(--warn)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.bar{height:8px;background:#e7ecea;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pri)}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-weight:700;cursor:pointer;color:var(--muted)}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* modal */
+.mbg{position:fixed;inset:0;background:rgba(10,20,18,.45);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;z-index:50;overflow:auto}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:620px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal.wide{max-width:1000px}
+.modal header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.modal header h3{margin:0;font-size:17px}
+.modal .mb{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.modal footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+.x{border:0;background:none;font-size:22px;cursor:pointer;color:var(--muted);line-height:1}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center}
+#toast div{background:#17201f;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:var(--sh);max-width:90vw}
+#toast div.err{background:var(--danger)}
+.fab{display:none}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#1b3420,#2f5d34)}
+.login .card{width:100%;max-width:380px;padding:26px}
+.login img{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;margin:0 auto 10px}
+.items td{padding:5px 4px}
+.items input,.items select{padding:7px}
+.sel{outline:2px solid var(--pri);background:var(--pri-soft)!important}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--pri-soft);color:var(--pri);font-weight:700;font-size:12px}
+.hide{display:none!important}
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .side{position:fixed;left:0;top:0;bottom:0;width:250px;z-index:40;transform:translateX(-100%);transition:transform .2s}
+  .side.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.4)}
+  .top{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:30;background:#1b3420;color:#fff;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+  .top button{background:none;border:0;color:#fff;font-size:22px;cursor:pointer}
+  .top img{width:30px;height:30px;border-radius:8px;object-fit:cover;background:#fff}
+  main{padding:16px 12px 100px}
+  .g2,.g3,.g4{grid-template-columns:1fr 1fr}
+  .fab{display:flex;position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:var(--pri);color:#fff;border:0;font-size:30px;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(47,93,52,.45);z-index:35;cursor:pointer}
+  .list .it{grid-template-columns:1fr auto}
+  .list .it .d.f{grid-column:1/-1;order:-1}
+  .hm{display:none}
+  .modal{border-radius:14px}
+}
+@media (max-width:520px){ .g2,.g3,.g4{grid-template-columns:1fr} .kpi .v{font-size:18px} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal-root"></div>
+<div id="toast"></div>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+
+/* ====================== CONFIG ====================== */
+const SB_URL = 'https://vuxfezepvdqporqqlihp.supabase.co';
+const SB_KEY = 'sb_publishable_Ozd2hw5qo2RIkfC6kh9-TQ_I_wPlJlf';
+const INACTIVIDAD_MIN = 30;   // cierre de sesión automático
+const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+
+/* ====================== ESTADO Y UTILIDADES ====================== */
+const S = { user:null, perfil:null, rol:null, unidades:[], cuentas:[], categorias:[], clientes:[], proveedores:[], productos:[], config:{} };
+const M = { u:{}, cta:{}, cat:{}, cli:{}, prov:{} };
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = new Intl.NumberFormat('es-AR', { minimumFractionDigits:2, maximumFractionDigits:2 });
+const money = v => '$ ' + nf.format(Number(v || 0));
+const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+const pad = n => String(n).padStart(2, '0');
+const dstr = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+const hoy = () => dstr(new Date());
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return dstr(d); };
+const iniMes = (s=hoy()) => s.slice(0,8) + '01';
+const finMes = (s=hoy()) => { const d = new Date(s.slice(0,8)+'01T12:00:00'); d.setMonth(d.getMonth()+1); d.setDate(0); return dstr(d); };
+const fdate = s => s ? s.slice(8,10) + '/' + s.slice(5,7) + '/' + s.slice(0,4) : '';
+const parseNum = v => {
+  if (typeof v === 'number') return v;
+  let s = String(v ?? '').trim(); if (!s) return 0;
+  let neg = /^\(.*\)$/.test(s) || /-$/.test(s); s = s.replace(/[()$\sA-Za-z]/g, '').replace(/-$/, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  const n = Number(s) || 0; return neg ? -Math.abs(n) : n;
+};
+const isAdmin = () => S.rol === 'admin';
+const canWrite = () => ['admin','mostrador'].includes(S.rol);
+const canSee = () => ['admin','estudio'].includes(S.rol);
+const uColor = id => `var(--u-${id}, #555)`;
+const uTag = id => `<span class="unit-tag" style="--c:${uColor(id)}">${esc(M.u[id]?.nombre.split(' (')[0] || id)}</span>`;
+const TIPOS = {1:'Factura A',6:'Factura B',11:'Factura C',3:'Nota de Crédito A',8:'Nota de Crédito B',13:'Nota de Crédito C',2:'Nota de Débito A',7:'Nota de Débito B',12:'Nota de Débito C',81:'Tique Factura A',82:'Tique Factura B',111:'Tique Factura C',99:'Otro / sin comprobante'};
+const ABREV = {1:'FC A',6:'FC B',11:'FC C',3:'NC A',8:'NC B',13:'NC C',2:'ND A',7:'ND B',12:'ND C',81:'TF A',82:'TF B',111:'TF C',99:'Otro'};
+const LETRA = {1:'A',2:'A',3:'A',81:'A',6:'B',7:'B',8:'B',82:'B',11:'C',12:'C',13:'C',111:'C'};
+const ES_NC = t => [3,8,13,53].includes(Number(t));
+const NC_DE = {1:3,6:8,11:13};
+const COND_IVA = {1:'IVA Responsable Inscripto',4:'IVA Sujeto Exento',5:'Consumidor Final',6:'Responsable Monotributo',7:'Sujeto No Categorizado',13:'Monotributista Social',15:'IVA No Alcanzado',16:'Monotributo Trabajador Independiente Promovido'};
+const DOC_TIPOS = {80:'CUIT',86:'CUIL',96:'DNI',99:'Sin identificar'};
+const ALICS = [21, 10.5, 27, 5, 2.5, 0, 'EX'];
+const alicTxt = a => a === 'EX' || a === null || a === undefined ? 'Exento' : String(a).replace('.', ',') + '%';
+const alicVal = v => v === 'EX' || v === '' || v === null ? 'EX' : Number(v);
+const alicDe = x => (x === null || x === undefined) ? 'EX' : Number(x);   // de la base (null = exento) a la app
+const optsAlic = sel => ALICS.map(a => `<option value="${a}" ${String(alicVal(sel)) === String(a) ? 'selected' : ''}>${alicTxt(a)}</option>`).join('');
+const catAlic = id => { const c = M.cat[id]; return c ? alicDe(c.alicuota) : 21; };
+const IVA_LINES = [['iva21','IVA 21%'],['iva105','IVA 10,5%'],['iva27','IVA 27%'],['iva5','IVA 5%'],['iva25','IVA 2,5%']];
+const UMBRAL_CF = 10000000;   // RG 5700/2025: identificación obligatoria del consumidor final
+const TIPO_CTA = {caja:'Caja',banco:'Banco',posnet:'Posnet',tarjeta:'Tarjeta de crédito'};
+const nroCbte = c => c.numero ? `${String(c.pto_vta||0).padStart(5,'0')}-${String(c.numero).padStart(8,'0')}` : '(sin número)';
+
+function toast(msg, err=false){ const d=document.createElement('div'); d.textContent=msg; if(err) d.className='err'; $('#toast').appendChild(d); setTimeout(()=>d.remove(), err?6000:3000); }
+function fail(e){ console.error(e); toast(e?.message || String(e), true); }
+const loaded = {};
+function loadScript(src){ return loaded[src] ||= new Promise((ok,ko)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>ko(new Error('No se pudo cargar '+src)); document.head.appendChild(s); }); }
+let XLSXmod = null;
+async function XLSX(){ return XLSXmod ||= await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs'); }
+async function exportXLSX(nombre, hojas){ // hojas: {Nombre: [ {col:val} ]}
+  const X = await XLSX(); const wb = X.utils.book_new();
+  for (const [n, rows] of Object.entries(hojas)) X.utils.book_append_sheet(wb, X.utils.json_to_sheet(rows), n.slice(0,31));
+  X.writeFile(wb, nombre);
+}
+
+/* ====================== MODAL ====================== */
+function modal(title, body, { wide=false, footer='' } = {}){
+  const bg = document.createElement('div'); bg.className = 'mbg';
+  bg.innerHTML = `<div class="modal ${wide?'wide':''}"><header><h3>${title}</h3><button class="x" aria-label="Cerrar">×</button></header><div class="mb">${body}</div>${footer?`<footer>${footer}</footer>`:''}</div>`;
+  const close = () => bg.remove();
+  bg.querySelector('.x').onclick = close;
+  bg.addEventListener('mousedown', e => { if (e.target === bg) bg.dataset.down = 1; });
+  bg.addEventListener('mouseup', e => { if (e.target === bg && bg.dataset.down) close(); delete bg.dataset.down; });
+  $('#modal-root').appendChild(bg);
+  const el = bg.querySelector('.modal'); el.close = close;
+  return el;
+}
+function confirmar(msg){ return new Promise(res => { const m = modal('Confirmar', `<p style="margin:0">${msg}</p>`, { footer:`<button class="btn" data-no>Cancelar</button><button class="btn pri" data-si>Confirmar</button>` }); m.querySelector('[data-no]').onclick=()=>{m.close();res(false)}; m.querySelector('[data-si]').onclick=()=>{m.close();res(true)}; }); }
+
+/* ====================== DATOS MAESTROS ====================== */
+async function loadMaestros(){
+  const [u,c,k,cl,p,cf,pr] = await Promise.all([
+    sb.from('unidades').select('*').order('orden'),
+    sb.from('cuentas').select('*').order('id'),
+    sb.from('categorias').select('*').order('tipo').order('nombre'),
+    sb.from('clientes').select('*').order('nombre'),
+    sb.from('proveedores').select('*').order('nombre'),
+    sb.from('config').select('*'),
+    sb.from('productos').select('*').order('nombre'),
+  ]);
+  for (const r of [u,c,k,cl,p,cf,pr]) if (r.error) throw r.error;
+  S.productos = pr.data;
+  S.unidades=u.data; S.cuentas=c.data; S.categorias=k.data; S.clientes=cl.data; S.proveedores=p.data;
+  S.config = Object.fromEntries(cf.data.map(x=>[x.clave,x.valor]));
+  M.u=Object.fromEntries(S.unidades.map(x=>[x.id,x])); M.cta=Object.fromEntries(S.cuentas.map(x=>[x.id,x]));
+  M.cat=Object.fromEntries(S.categorias.map(x=>[x.id,x])); M.cli=Object.fromEntries(S.clientes.map(x=>[x.id,x]));
+  M.prov=Object.fromEntries(S.proveedores.map(x=>[x.id,x]));
+}
+const logo = () => S.config.logo?.data || 'logo.png';
+async function logoData(){ if (S.config.logo?.data) return S.config.logo.data;
+  try { const b = await (await fetch('logo.png')).blob(); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); } catch { return null; } }
+const optsUnidades = (sel, filtro=()=>true) => S.unidades.filter(filtro).map(u=>`<option value="${u.id}" ${u.id===sel?'selected':''}>${esc(u.nombre)}</option>`).join('');
+const optsCuentas = (unidad, sel, tipos) => S.cuentas.filter(c=>c.activa && (!unidad||c.unidad_id===unidad) && (!tipos||tipos.includes(c.tipo))).map(c=>`<option value="${c.id}" ${String(c.id)===String(sel)?'selected':''}>${esc(c.nombre)}</option>`).join('');
+const optsCats = (tipo, sel) => S.categorias.filter(c=>c.activa && (!tipo||c.tipo===tipo)).map(c=>`<option value="${c.id}" ${String(c.id)===String(sel)?'selected':''}>${esc(c.nombre)}</option>`).join('');
+const optsProv = sel => S.proveedores.map(p=>`<option value="${p.id}" ${String(p.id)===String(sel)?'selected':''}>${esc(p.nombre)}</option>`).join('');
+
+/* ====================== AUTH ====================== */
+function renderLogin(msg=''){
+  $('#app').innerHTML = `<div class="login"><div class="card">
+    <img src="logo.png" alt="">
+    <h1 style="text-align:center">MD Vet</h1><p class="sub" style="text-align:center">Gestión de caja y facturación</p>
+    <form id="flogin" class="grid">
+      <label class="f">Email<input name="email" type="email" autocomplete="username" required></label>
+      <label class="f">Contraseña<input name="pass" type="password" autocomplete="current-password" required></label>
+      <button class="btn pri">Ingresar</button>
+      <a href="#" id="olvide" style="text-align:center;font-size:13px">Olvidé mi contraseña</a>
+      <div class="mut" style="font-size:13px;text-align:center">${esc(msg)}</div>
+    </form></div></div>`;
+  $('#flogin').onsubmit = async e => { e.preventDefault(); const f=new FormData(e.target);
+    const { error } = await sb.auth.signInWithPassword({ email:f.get('email'), password:f.get('pass') });
+    if (error) return toast('Email o contraseña incorrectos', true); boot(); };
+  $('#olvide').onclick = async e => { e.preventDefault(); const email=$('[name=email]').value; if(!email) return toast('Escribí tu email primero', true);
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    error ? fail(error) : toast('Te enviamos un mail para restablecer la contraseña'); };
+}
+sb.auth.onAuthStateChange((ev) => {
+  if (ev === 'PASSWORD_RECOVERY') {
+    const m = modal('Nueva contraseña', `<label class="f">Contraseña nueva (mín. 10 caracteres)<input type="password" id="np" minlength="10"></label>`, { footer:'<button class="btn pri" id="gnp">Guardar</button>' });
+    $('#gnp', m).onclick = async () => { const p=$('#np',m).value; if(p.length<10) return toast('Mínimo 10 caracteres', true);
+      const { error } = await sb.auth.updateUser({ password:p }); if (error) return fail(error); m.close(); toast('Contraseña actualizada'); boot(); };
+  }
+});
+let tInact;
+function vigilarInactividad(){
+  const reset = () => { clearTimeout(tInact); tInact = setTimeout(async () => { await sb.auth.signOut(); renderLogin('Se cerró la sesión por inactividad.'); }, INACTIVIDAD_MIN*60000); };
+  ['click','keydown','touchstart'].forEach(ev => addEventListener(ev, reset, { passive:true })); reset();
+}
+async function boot(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if (!session) return renderLogin();
+  S.user = session.user;
+  const { data:p } = await sb.from('perfiles').select('*').eq('user_id', S.user.id).maybeSingle();
+  S.perfil = p; S.rol = p?.rol || null;
+  if (!S.rol) { $('#app').innerHTML = `<div class="login"><div class="card"><h2>Usuario pendiente de habilitación</h2><p class="sub">Tu usuario (${esc(S.user.email)}) todavía no tiene un rol asignado. Pedile al administrador que te habilite.</p><button class="btn" id="so">Salir</button></div></div>`; $('#so').onclick=async()=>{await sb.auth.signOut();renderLogin()}; return; }
+  try { await loadMaestros(); } catch (e) { return fail(e); }
+  renderShell(); vigilarInactividad(); route();
+}
+
+/* ====================== SHELL / ROUTER ====================== */
+const IC = {
+  inicio:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  movimientos:'<path d="M4 7h13l-3-3M20 17H7l3 3"/>',
+  facturar:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/>',
+  comprobantes:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/>',
+  proveedores:'<path d="M3 21V8l9-5 9 5v13M8 21v-7h8v7"/>',
+  conciliacion:'<path d="M4 6h16M4 12h10M4 18h7M17 15l2 2 4-4"/>',
+  resultados:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  config:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+};
+const VIEWS = [
+  ['inicio','Inicio',()=>true], ['movimientos','Movimientos',()=>true], ['facturar','Facturar',canWrite],
+  ['comprobantes','Comprobantes',()=>true], ['proveedores','Proveedores',()=>true],
+  ['conciliacion','Conciliaciones',canSee], ['resultados','Resultados',canSee], ['config','Configuración',isAdmin],
+];
+const ROL_TXT = { admin:'Administrador', mostrador:'Mostrador', estudio:'Estudio (lectura)' };
+function renderShell(){
+  $('#app').innerHTML = `<div class="shell">
+    <aside class="side" id="side">
+      <div class="brand"><img src="${logo()}" alt=""><div><b>MD Vet</b><small>Gestión</small></div></div>
+      <nav class="nav">${VIEWS.filter(v=>v[2]()).map(([id,t])=>`<a href="#/${id}" data-v="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[id]}</svg>${t}</a>`).join('')}</nav>
+      <div class="who">${esc(S.perfil.nombre || S.user.email)}<br>${ROL_TXT[S.rol]}<br><button class="btn sm" id="salir">Cerrar sesión</button></div>
+    </aside>
+    <div>
+      <div class="top"><button id="hb" aria-label="Menú">☰</button><img src="${logo()}" alt=""><b id="ttl">MD Vet</b></div>
+      <main id="view"></main>
+    </div>
+  </div>${canWrite()?'<button class="fab" id="fab" aria-label="Nuevo movimiento">+</button>':''}`;
+  $('#salir').onclick = async () => { await sb.auth.signOut(); renderLogin(); };
+  $('#hb').onclick = () => $('#side').classList.toggle('open');
+  $$('.nav a').forEach(a => a.onclick = () => $('#side').classList.remove('open'));
+  if ($('#fab')) $('#fab').onclick = () => movForm({}, route);
+}
+window.addEventListener('hashchange', route);
+async function route(){
+  if (!S.rol || !$('#view')) return;
+  let v = (location.hash.match(/^#\/(\w+)/) || [])[1] || 'inicio';
+  const def = VIEWS.find(x => x[0] === v && x[2]()); if (!def) v = 'inicio';
+  $$('.nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  $('#ttl').textContent = VIEWS.find(x=>x[0]===v)[1];
+  const el = $('#view'); el.innerHTML = '<div class="empty">Cargando…</div>';
+  try { await ({ inicio:vInicio, movimientos:vMovimientos, facturar:vFacturar, comprobantes:vComprobantes, proveedores:vProveedores, conciliacion:vConciliacion, resultados:vResultados, config:vConfig })[v](el); }
+  catch (e) { fail(e); el.innerHTML = `<div class="card empty">Error: ${esc(e.message)}</div>`; }
+}
+
+/* ====================== CÁLCULOS ====================== */
+// Efecto de un movimiento sobre una cuenta
+function efecto(m, ctaId){
+  ctaId = Number(ctaId);
+  if (m.tipo === 'transferencia' && Number(m.cuenta_destino_id) === ctaId) return Number(m.monto);
+  if (Number(m.cuenta_id) === ctaId) return m.tipo === 'ingreso' ? Number(m.monto) : -Number(m.monto);
+  return 0;
+}
+// Resultado (base caja) por unidad y categoría
+function calcResultados(movs){
+  const R = {}; for (const u of S.unidades) R[u.id] = { cats:{}, ingresos:0, egresos:0, noResultado:{} };
+  for (const m of movs) {
+    if (m.tipo === 'transferencia') continue;
+    const cat = M.cat[m.categoria_id]; if (!cat) continue;
+    const r = R[m.unidad_id]; const s = m.tipo === 'ingreso' ? 1 : -1; const v = s * Number(m.monto);
+    if (!cat.resultado) { r.noResultado[cat.id] = (r.noResultado[cat.id]||0) + v; continue; }
+    r.cats[cat.id] = (r.cats[cat.id]||0) + v;
+    if (cat.tipo === 'ingreso') r.ingresos += v; else r.egresos += -v;
+  }
+  for (const u in R) R[u].resultado = R[u].ingresos - R[u].egresos;
+  return R;
+}
+function calcComprobante(items, tipo, conIva=true){
+  const esC = [11,12,13].includes(Number(tipo));
+  const t = { neto21:0, iva21:0, neto105:0, iva105:0, neto27:0, iva27:0, neto5:0, iva5:0, neto25:0, iva25:0, neto0:0, exento:0, no_gravado:0, otros_imp_nac:0, total:0 };
+  const KEY = { 21:'21', 10.5:'105', 27:'27', 5:'5', 2.5:'25' };
+  for (const it of items) {
+    const q = Number(it.cantidad)||0, p = Number(it.precio)||0;
+    const a = esC ? 0 : alicVal(it.alicuota);
+    let bruto = r2(q*p);
+    if (!esC && !conIva && typeof a === 'number' && a) bruto = r2(bruto * (1 + a/100));
+    it.subtotal = bruto;
+    if (esC) { it.neto = bruto; it.iva = 0; t.total += bruto; continue; }
+    if (a === 'EX') { it.neto = bruto; it.iva = 0; t.exento += bruto; t.total += bruto; continue; }
+    if (a === 0) { it.neto = bruto; it.iva = 0; t.neto0 += bruto; t.total += bruto; continue; }
+    const neto = r2(bruto / (1 + a/100)), iva = r2(bruto - neto); it.neto = neto; it.iva = iva;
+    const k = KEY[a]; t['neto'+k] += neto; t['iva'+k] += iva; t.total += bruto;
+  }
+  for (const k in t) t[k] = r2(t[k]);
+  return t;
+}
+const netoGravado = c => r2(['neto21','neto105','neto27','neto5','neto25','neto0'].reduce((a,k)=>a+Number(c[k]||0),0));
+const ivaDe = c => r2(['iva21','iva105','iva27','iva5','iva25'].reduce((a,k)=>a+Number(c[k]||0),0));
+
+/* ====================== INICIO ====================== */
+async function vInicio(el){
+  const { data:saldos, error } = await sb.rpc('saldos_cuentas', { p_hasta: hoy() }); if (error) throw error;
+  const porU = {}; for (const s of saldos) (porU[s.unidad_id] ||= []).push(s);
+  let html = `<h1>Hola${S.perfil.nombre?', '+esc(S.perfil.nombre.split(' ')[0]):''}</h1><p class="sub">${new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p>`;
+  if (canWrite()) html += `<div class="row" style="margin-bottom:16px">
+    <button class="btn pri" data-n="ingreso">+ Ingreso</button><button class="btn" data-n="egreso">− Egreso</button>
+    <button class="btn" data-n="transferencia">⇄ Transferencia</button><button class="btn" id="arq">Arqueo de caja</button>
+    <a class="btn" href="#/facturar">Facturar</a></div>`;
+  html += `<h2>Saldos ${S.rol==='mostrador'?'de caja':''}</h2><div class="grid g4" style="margin-bottom:22px">`;
+  for (const u of S.unidades) { const ss = porU[u.id]; if (!ss) continue;
+    html += `<div class="card"><div style="margin-bottom:8px">${uTag(u.id)}</div>${ss.map(s=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span class="mut">${esc(s.nombre)}</span><b class="num ${s.saldo<0?'neg':''}">${money(s.saldo)}</b></div>`).join('')}</div>`; }
+  html += `</div>`;
+  if (canSee()) {
+    const desde = iniMes();
+    const [{ data:movs, error:e1 }, { data:vtas, error:e2 }, { data:cc }] = await Promise.all([
+      sb.from('movimientos').select('*').gte('fecha', desde).lte('fecha', hoy()),
+      sb.from('comprobantes').select('unidad_id,tipo_cbte,total,fecha').eq('clase','venta').in('unidad_id',['DIEGO','MARIELA']).gte('fecha', addDays(hoy(),-365)).not('cae','is',null),
+      sb.from('v_ctacte_proveedores').select('*'),
+    ]); if (e1) throw e1; if (e2) throw e2;
+    const R = calcResultados(movs);
+    const cons = Object.values(R).reduce((a,r)=>({i:a.i+r.ingresos,e:a.e+r.egresos}),{i:0,e:0});
+    html += `<h2>Cobrado − pagado del mes <span class="mut" style="font-size:13px;font-weight:600">(para rendir la caja; el EERR devengado está en Resultados)</span></h2><div class="grid g4" style="margin-bottom:22px">`;
+    for (const u of S.unidades) html += `<div class="card kpi"><small><span class="dot" style="--c:${uColor(u.id)}"></span> ${esc(u.nombre)}</small><div class="v num ${R[u.id].resultado<0?'neg':''}">${money(R[u.id].resultado)}</div><div class="mut" style="font-size:12.5px">Ing. ${money(R[u.id].ingresos)} · Egr. ${money(R[u.id].egresos)}</div></div>`;
+    html += `<div class="card kpi" style="border-color:var(--pri)"><small>Consolidado</small><div class="v num">${money(cons.i-cons.e)}</div><div class="mut" style="font-size:12.5px">Ing. ${money(cons.i)} · Egr. ${money(cons.e)}</div></div></div>`;
+    html += `<div class="grid g2">`;
+    html += `<div class="card"><h2>Monotributo · facturación últimos 12 meses</h2>${['DIEGO','MARIELA'].map(id=>{ const u=M.u[id]; const f=(vtas||[]).filter(v=>v.unidad_id===id).reduce((a,v)=>a+(ES_NC(v.tipo_cbte)?-1:1)*Number(v.total),0); const tope=Number(u.tope_anual)||0; const pct=tope?Math.min(100,f/tope*100):0;
+      return `<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><span>${uTag(id)} ${u.categoria_mt?`<span class="pill">Cat. ${esc(u.categoria_mt)}</span>`:''}</span><span class="num">${money(f)} ${tope?`/ ${money(tope)}`:''}</span></div>${tope?`<div class="bar" style="margin-top:6px"><i style="width:${pct}%;background:${pct>85?'var(--danger)':pct>70?'var(--warn)':'var(--pri)'}"></i></div><small class="mut">${pct.toFixed(1)}% del tope${pct>85?' · ⚠ revisar recategorización':''}</small>`:'<small class="mut">Cargá el tope anual en Configuración</small>'}</div>`; }).join('')}</div>`;
+    const deuda = (cc||[]).map(p=>({...p,saldo:Number(p.facturado)-Number(p.pagado)})).filter(p=>Math.abs(p.saldo)>0.01).sort((a,b)=>b.saldo-a.saldo);
+    html += `<div class="card"><h2>Saldos con proveedores</h2>${deuda.length?deuda.slice(0,8).map(p=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span>${esc(p.nombre)}</span><b class="num">${money(p.saldo)}</b></div>`).join('')+`<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Total</b><b class="num">${money(deuda.reduce((a,p)=>a+p.saldo,0))}</b></div>`:'<div class="mut">Sin saldos pendientes.</div>'}</div></div>`;
+  }
+  el.innerHTML = html;
+  $$('[data-n]', el).forEach(b => b.onclick = () => movForm({ tipo:b.dataset.n }, route));
+  if ($('#arq', el)) $('#arq', el).onclick = () => arqueo(saldos.filter(s=>s.tipo==='caja'));
+}
+
+function arqueo(cajas){
+  const m = modal('Arqueo de caja', `<p class="sub" style="margin:0">Contá el efectivo de cada caja e ingresá el importe. Si el efectivo está todo junto, usá solo el total.</p>
+    <table><thead><tr><th>Caja</th><th class="r">Sistema</th><th class="r">Contado</th><th class="r">Dif.</th></tr></thead><tbody>
+    ${cajas.map(c=>`<tr data-id="${c.cuenta_id}"><td>${esc(c.nombre)}</td><td class="r num">${money(c.saldo)}</td><td><input class="cnt" inputmode="decimal" style="text-align:right"></td><td class="r num dif"></td></tr>`).join('')}
+    <tr class="tot"><td>Total</td><td class="r num">${money(cajas.reduce((a,c)=>a+Number(c.saldo),0))}</td><td><input id="ctot" inputmode="decimal" style="text-align:right"></td><td class="r num" id="dtot"></td></tr></tbody></table>
+    <label class="f">Observaciones<textarea id="obs" rows="2"></textarea></label>`, { footer:'<button class="btn pri" id="garq">Guardar arqueo</button>' });
+  const sist = cajas.reduce((a,c)=>a+Number(c.saldo),0);
+  const upd = (fromRows) => { let tot=0, any=false; $$('tr[data-id]', m).forEach(tr=>{ const v=$('.cnt',tr).value; if(v!==''){any=true; const c=cajas.find(x=>String(x.cuenta_id)===tr.dataset.id); const d=parseNum(v)-c.saldo; $('.dif',tr).innerHTML=`<span class="${Math.abs(d)>0.009?'neg':'pos'}">${money(d)}</span>`; tot+=parseNum(v);} else $('.dif',tr).textContent=''; });
+    if (fromRows && any) $('#ctot',m).value = nf.format(tot);
+    const ct = parseNum($('#ctot',m).value); $('#dtot',m).innerHTML = $('#ctot',m).value ? `<span class="${Math.abs(ct-sist)>0.009?'neg':'pos'}">${money(ct-sist)}</span>` : ''; };
+  $$('.cnt', m).forEach(i => i.oninput = () => upd(true)); $('#ctot', m).oninput = () => upd(false);
+  $('#garq', m).onclick = async () => { const ct = parseNum($('#ctot',m).value); if (!$('#ctot',m).value) return toast('Ingresá el total contado', true);
+    const detalle = $$('tr[data-id]', m).map(tr=>{ const c=cajas.find(x=>String(x.cuenta_id)===tr.dataset.id); return { cuenta_id:c.cuenta_id, nombre:c.nombre, sistema:c.saldo, contado:$('.cnt',tr).value===''?null:parseNum($('.cnt',tr).value) }; });
+    const { error } = await sb.from('arqueos').insert({ detalle, total_sistema:r2(sist), total_contado:r2(ct), diferencia:r2(ct-sist), observaciones:$('#obs',m).value });
+    if (error) return fail(error); m.close(); toast(Math.abs(ct-sist)<0.01 ? 'Arqueo guardado: la caja cierra.' : `Arqueo guardado con diferencia de ${money(ct-sist)}`); };
+}
+
+/* ====================== MOVIMIENTOS ====================== */
+function movForm(mov={}, onSaved){
+  const edit = !!mov.id;
+  const m0 = { tipo:'ingreso', fecha:hoy(), unidad_id:'SOC', ...mov };
+  const m = modal(edit ? 'Editar movimiento' : 'Nuevo movimiento', `
+    <div class="seg" id="tipo">${['ingreso','egreso','transferencia'].map(t=>`<button type="button" data-t="${t}" class="${m0.tipo===t?'on':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
+    <div class="grid g2">
+      <label class="f">Fecha<input type="date" id="fecha" value="${m0.fecha}"></label>
+      <label class="f">Unidad<select id="unidad">${optsUnidades(m0.unidad_id)}</select></label>
+      <label class="f" id="lcta">Cuenta<select id="cuenta"></select></label>
+      <label class="f" id="ldest">Cuenta destino<select id="destino"></select></label>
+      <label class="f" id="lcat">Categoría<select id="cat"></select></label>
+      <label class="f">Importe<input id="monto" inputmode="decimal" value="${m0.monto?nf.format(m0.monto):''}" placeholder="0,00" style="text-align:right;font-size:18px;font-weight:700"></label>
+      <label class="f" id="lprov">Proveedor (opcional)<select id="prov"><option value="">—</option>${optsProv(m0.proveedor_id)}</select></label>
+    </div>
+    <label class="f">Descripción<input id="desc" value="${esc(m0.descripcion||'')}"></label>
+    <div class="mut hide" id="hprov" style="font-size:12.5px;background:var(--pri-soft);padding:8px 10px;border-radius:8px">Con proveedor, este pago <b>cancela su cuenta corriente</b>: en el estado de resultados devengado el gasto se toma de la factura cargada. Para un gasto sin factura de proveedor (sueldos, tasas, B), dejá el proveedor vacío.</div>
+    <div class="mut" id="aviso" style="font-size:13px"></div>`,
+    { footer:`${edit && canWrite()?'<button class="btn danger" id="del">Eliminar</button>':''}<span class="grow"></span><button class="btn" id="cancel">Cancelar</button><button class="btn pri" id="ok">Guardar</button>` });
+  let tipo = m0.tipo;
+  const fill = () => {
+    const u = $('#unidad',m).value;
+    $('#cuenta',m).innerHTML = optsCuentas(u, m0.cuenta_id);
+    $('#destino',m).innerHTML = S.cuentas.filter(c=>c.activa).map(c=>`<option value="${c.id}" ${String(c.id)===String(m0.cuenta_destino_id)?'selected':''}>${esc(c.nombre)}</option>`).join('');
+    const catSel = m0.categoria_id;
+    $('#cat',m).innerHTML = tipo==='ingreso' ? optsCats('ingreso', catSel)
+      : `<optgroup label="Gastos">${optsCats('egreso', catSel)}</optgroup><optgroup label="Devoluciones (restan ingresos)">${optsCats('ingreso', catSel)}</optgroup>`;
+    $('#ldest',m).classList.toggle('hide', tipo!=='transferencia'); $('#lcat',m).classList.toggle('hide', tipo==='transferencia');
+    $('#lprov',m).classList.toggle('hide', tipo!=='egreso'); $('#hprov',m).classList.toggle('hide', !(tipo==='egreso' && $('#prov',m).value));
+    $('#lcta',m).firstChild.textContent = tipo==='transferencia' ? 'Desde cuenta' : tipo==='ingreso' ? 'Ingresa a' : 'Sale de';
+    aviso();
+  };
+  const aviso = () => { const o=M.cta[$('#cuenta',m).value], d=M.cta[$('#destino',m).value];
+    $('#aviso',m).textContent = tipo==='transferencia' && o && d && o.unidad_id!==d.unidad_id ? '⚠ La transferencia es entre unidades distintas: mueve saldo sin afectar resultados (aporte/retiro/préstamo entre ellas).' : ''; };
+  $$('#tipo button', m).forEach(b => b.onclick = () => { tipo=b.dataset.t; $$('#tipo button',m).forEach(x=>x.classList.toggle('on',x===b)); fill(); });
+  $('#unidad',m).onchange = () => { m0.cuenta_id=null; fill(); };
+  $('#cuenta',m).onchange = aviso; $('#destino',m).onchange = aviso;
+  $('#prov',m).onchange = () => { const p=M.prov[$('#prov',m).value]; if (p?.categoria_id) $('#cat',m).value = p.categoria_id; $('#hprov',m).classList.toggle('hide', !(tipo==='egreso' && $('#prov',m).value)); };
+  $('#cancel',m).onclick = m.close;
+  fill();
+  setTimeout(()=>$('#monto',m).focus(), 50);
+  if ($('#del',m)) $('#del',m).onclick = async () => { if (!await confirmar('¿Eliminar este movimiento?')) return;
+    const { error } = await sb.from('movimientos').delete().eq('id', mov.id); if (error) return fail(error); m.close(); toast('Eliminado'); onSaved?.(); };
+  $('#ok',m).onclick = async () => {
+    const row = { tipo, fecha:$('#fecha',m).value, unidad_id:$('#unidad',m).value, cuenta_id:Number($('#cuenta',m).value),
+      monto:r2(parseNum($('#monto',m).value)), descripcion:$('#desc',m).value.trim() || null,
+      cuenta_destino_id: tipo==='transferencia' ? Number($('#destino',m).value) : null,
+      categoria_id: tipo==='transferencia' ? null : Number($('#cat',m).value),
+      proveedor_id: tipo==='egreso' && $('#prov',m).value ? Number($('#prov',m).value) : null,
+      ...(mov.comprobante_id ? { comprobante_id: mov.comprobante_id } : {}) };
+    if (!(row.monto > 0)) return toast('Ingresá un importe mayor a cero', true);
+    if (!row.cuenta_id) return toast('Elegí la cuenta', true);
+    if (tipo==='transferencia' && row.cuenta_destino_id===row.cuenta_id) return toast('Origen y destino no pueden ser la misma cuenta', true);
+    $('#ok',m).disabled = true;
+    const q = edit ? sb.from('movimientos').update(row).eq('id', mov.id).select().single() : sb.from('movimientos').insert(row).select().single();
+    const { data, error } = await q; $('#ok',m).disabled = false;
+    if (error) return fail(error.message.includes('row-level') ? new Error('No tenés permiso para esta operación (¿fecha fuera del período habilitado?)') : error);
+    m.close(); toast('Movimiento guardado'); onSaved?.(data);
+  };
+}
+
+async function vMovimientos(el){
+  const st = vMovimientos.st ||= { desde: S.rol==='mostrador' ? addDays(hoy(),-7) : iniMes(), hasta: hoy(), unidad:'', cuenta:'', tipo:'', q:'' };
+  el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><div><h1>Movimientos</h1></div>
+     <div class="row">${canWrite()?'<button class="btn pri" id="nuevo">+ Nuevo</button>':''}<button class="btn" id="xls">Exportar Excel</button></div></div>
+    <div class="card" style="margin-bottom:14px"><div class="grid g3" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <label class="f">Desde<input type="date" id="desde" value="${st.desde}"></label>
+      <label class="f">Hasta<input type="date" id="hasta" value="${st.hasta}"></label>
+      <label class="f">Unidad<select id="unidad"><option value="">Todas</option>${optsUnidades(st.unidad)}</select></label>
+      <label class="f">Cuenta<select id="cuenta"><option value="">Todas</option>${optsCuentas('', st.cuenta)}</select></label>
+      <label class="f">Tipo<select id="tipo"><option value="">Todos</option>${['ingreso','egreso','transferencia'].map(t=>`<option ${st.tipo===t?'selected':''}>${t}</option>`).join('')}</select></label>
+      <label class="f">Buscar<input id="q" value="${esc(st.q)}" placeholder="descripción, categoría…"></label>
+    </div></div>
+    <div class="grid g3" id="tots" style="margin-bottom:14px"></div>
+    <div class="card tight list" id="lista"></div>`;
+  let rows = [];
+  const load = async () => {
+    let q = sb.from('movimientos').select('*').gte('fecha', st.desde).lte('fecha', st.hasta).order('fecha',{ascending:false}).order('id',{ascending:false}).limit(3000);
+    if (st.unidad) q = q.eq('unidad_id', st.unidad);
+    if (st.cuenta) q = q.or(`cuenta_id.eq.${st.cuenta},cuenta_destino_id.eq.${st.cuenta}`);
+    if (st.tipo) q = q.eq('tipo', st.tipo);
+    const { data, error } = await q; if (error) return fail(error); rows = data; draw();
+  };
+  const txt = mv => `${M.cat[mv.categoria_id]?.nombre||''} ${mv.descripcion||''} ${M.prov[mv.proveedor_id]?.nombre||''} ${M.cta[mv.cuenta_id]?.nombre||''}`.toLowerCase();
+  const draw = () => {
+    const f = rows.filter(r => !st.q || txt(r).includes(st.q.toLowerCase()));
+    const ing = f.filter(r=>r.tipo==='ingreso').reduce((a,r)=>a+Number(r.monto),0), egr = f.filter(r=>r.tipo==='egreso').reduce((a,r)=>a+Number(r.monto),0);
+    $('#tots',el).innerHTML = `<div class="card kpi"><small>Ingresos</small><div class="v num pos">${money(ing)}</div></div><div class="card kpi"><small>Egresos</small><div class="v num neg">${money(egr)}</div></div><div class="card kpi"><small>Neto (${f.length} mov.)</small><div class="v num">${money(ing-egr)}</div></div>`;
+    $('#lista',el).innerHTML = f.length ? f.map(r => {
+      const sign = r.tipo==='ingreso' ? '+' : r.tipo==='egreso' ? '−' : '⇄';
+      const cls = r.tipo==='ingreso' ? 'pos' : r.tipo==='egreso' ? 'neg' : 'mut';
+      const cta = r.tipo==='transferencia' ? `${esc(M.cta[r.cuenta_id]?.nombre)} → ${esc(M.cta[r.cuenta_destino_id]?.nombre)}` : esc(M.cta[r.cuenta_id]?.nombre);
+      return `<div class="it" data-id="${r.id}" style="cursor:${canWrite()?'pointer':'default'}">
+        <div class="d f">${fdate(r.fecha)}</div>
+        <div><div class="t">${r.tipo==='transferencia'?'Transferencia':esc(M.cat[r.categoria_id]?.nombre)} ${uTag(r.unidad_id)} ${r.comprobante_id?'<span class="badge">cbte</span>':''}</div>
+          <div class="d">${cta}${r.descripcion?' · '+esc(r.descripcion):''}${r.proveedor_id?' · '+esc(M.prov[r.proveedor_id]?.nombre):''}</div></div>
+        <div class="m num ${cls}"><b>${sign} ${money(r.monto)}</b></div></div>`; }).join('') : '<div class="empty">No hay movimientos en el período.</div>';
+    if (canWrite()) $$('.it', el).forEach(d => d.onclick = () => movForm(rows.find(r=>r.id==d.dataset.id), load));
+  };
+  ['desde','hasta','unidad','cuenta','tipo'].forEach(k => $('#'+k, el).onchange = e => { st[k] = e.target.value; load(); });
+  $('#q', el).oninput = e => { st.q = e.target.value; draw(); };
+  if ($('#nuevo', el)) $('#nuevo', el).onclick = () => movForm({}, load);
+  $('#xls', el).onclick = () => exportXLSX(`movimientos_${st.desde}_${st.hasta}.xlsx`, { Movimientos: rows.map(r => ({
+    Fecha:r.fecha, Unidad:M.u[r.unidad_id]?.nombre, Tipo:r.tipo, Categoría:M.cat[r.categoria_id]?.nombre||'', Cuenta:M.cta[r.cuenta_id]?.nombre,
+    'Cuenta destino':M.cta[r.cuenta_destino_id]?.nombre||'', Proveedor:M.prov[r.proveedor_id]?.nombre||'', Descripción:r.descripcion||'',
+    Importe: r.tipo==='egreso' ? -Number(r.monto) : Number(r.monto) })) });
+  await load();
+}
+
+/* ====================== FACTURAR ====================== */
+function clienteForm(onSaved, c={}){
+  const m = modal(c.id?'Editar cliente':'Nuevo cliente', `<div class="grid g2">
+    <label class="f" style="grid-column:1/-1">Nombre / Razón social<input id="n" value="${esc(c.nombre||'')}"></label>
+    <label class="f">Tipo de documento<select id="dt">${Object.entries(DOC_TIPOS).map(([k,v])=>`<option value="${k}" ${Number(k)===(c.doc_tipo??96)?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label class="f">Número<input id="dn" inputmode="numeric" value="${esc(c.doc_nro&&c.doc_nro!=='0'?c.doc_nro:'')}"></label>
+    <label class="f" style="grid-column:1/-1">Condición frente al IVA<select id="ci">${Object.entries(COND_IVA).map(([k,v])=>`<option value="${k}" ${Number(k)===(c.condicion_iva??5)?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label class="f">Email<input id="em" type="email" value="${esc(c.email||'')}"></label>
+    <label class="f">Teléfono / WhatsApp<input id="te" value="${esc(c.telefono||'')}"></label>
+    <label class="f" style="grid-column:1/-1">Domicilio<input id="do" value="${esc(c.domicilio||'')}"></label></div>`,
+    { footer:'<button class="btn pri" id="g">Guardar</button>' });
+  $('#g',m).onclick = async () => {
+    const row = { nombre:$('#n',m).value.trim(), doc_tipo:Number($('#dt',m).value), doc_nro:$('#dn',m).value.replace(/\D/g,'')||'0', condicion_iva:Number($('#ci',m).value), email:$('#em',m).value||null, telefono:$('#te',m).value||null, domicilio:$('#do',m).value||null };
+    if (!row.nombre) return toast('Falta el nombre', true);
+    if (row.doc_tipo===80 && row.doc_nro.length!==11) return toast('La CUIT debe tener 11 dígitos', true);
+    if ([1,6].includes(row.condicion_iva) && row.doc_tipo!==80) return toast('Para RI o Monotributo el documento debe ser CUIT', true);
+    const q = c.id ? sb.from('clientes').update(row).eq('id',c.id).select().single() : sb.from('clientes').insert(row).select().single();
+    const { data, error } = await q; if (error) return fail(error);
+    await loadMaestros(); m.close(); onSaved?.(data);
+  };
+}
+const tipoPara = (unidad, condRec) => unidad==='SOC' ? ([1,6].includes(Number(condRec)) ? 1 : 6) : 11;
+
+async function vFacturar(el){
+  const st = { unidad:'SOC', cliente: S.clientes.find(c=>c.nombre==='Consumidor Final')?.id || S.clientes[0]?.id, items:[{ categoria_id: S.categorias.find(c=>c.tipo==='ingreso'&&c.resultado)?.id, descripcion:'', cantidad:1, precio:'' }], conIva:true, fecha:hoy(), cobro:'' };
+  const facturables = S.unidades.filter(u=>u.id!=='B');
+  el.innerHTML = `<h1>Facturar</h1><p class="sub">Emite el comprobante en ARCA y registra el cobro en el mismo paso.</p>
+    <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start" id="fgrid">
+    <div class="grid">
+      <div class="card"><div class="grid g2">
+        <label class="f">Emite<select id="unidad">${facturables.map(u=>`<option value="${u.id}">${esc(u.nombre)}</option>`).join('')}</select></label>
+        <label class="f">Fecha<input type="date" id="fecha" value="${st.fecha}" min="${addDays(hoy(),-5)}" max="${addDays(hoy(),5)}"></label>
+        <label class="f" style="grid-column:1/-1">Cliente<div class="row" style="flex-wrap:nowrap"><select id="cliente" class="grow"></select><button class="btn" id="ncli" type="button">+ Nuevo</button></div></label>
+      </div><div id="cinfo" class="mut" style="font-size:13px;margin-top:8px"></div></div>
+      <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Ítems</h2><label class="row" id="lconiva" style="gap:6px;font-size:13px"><input type="checkbox" id="coniva" checked> Precios con IVA incluido</label></div>
+        <div class="scroll" style="max-height:none"><table class="items"><thead><tr><th style="min-width:190px">Producto / detalle</th><th style="min-width:140px">Categoría</th><th style="width:70px">Cant.</th><th style="width:120px">Precio</th><th class="aliq" style="width:80px">IVA</th><th class="r" style="width:110px">Subtotal</th><th></th></tr></thead><tbody id="items"></tbody></table></div>
+        <button class="btn sm" id="add" style="margin-top:8px">+ Agregar ítem</button></div>
+    </div>
+    <div class="card" style="position:sticky;top:70px">
+      <div id="tipo" style="font-size:20px;font-weight:800;margin-bottom:6px"></div>
+      <div id="totales"></div>
+      <label class="f" style="margin-top:12px">Cobro<select id="cobro"></select></label>
+      <button class="btn pri" id="emitir" style="width:100%;margin-top:14px;padding:13px">Emitir comprobante</button>
+      <div id="amb" class="mut" style="font-size:12px;margin-top:8px;text-align:center"></div>
+    </div></div>`;
+  if (innerWidth < 900) $('#fgrid',el).style.gridTemplateColumns = '1fr';
+  const cats = S.categorias.filter(c=>c.tipo==='ingreso'&&c.resultado&&c.activa);
+  el.insertAdjacentHTML('beforeend', `<datalist id="prods">${S.productos.filter(p=>p.activo).map(p=>`<option value="${esc(p.nombre)}">${esc([p.codigo, alicTxt(alicDe(p.alicuota)), p.precio?money(p.precio):''].filter(Boolean).join(' · '))}</option>`).join('')}</datalist>`);
+  const tipo = () => tipoPara(st.unidad, M.cli[st.cliente]?.condicion_iva);
+  const drawItems = () => {
+    const esC = tipo()===11;
+    $('#items',el).innerHTML = st.items.map((it,i)=>`<tr data-i="${i}">
+      <td><input data-k="descripcion" list="prods" value="${esc(it.descripcion)}" placeholder="Buscar producto o escribir…"></td>
+      <td><select data-k="categoria_id">${cats.map(c=>`<option value="${c.id}" ${c.id==it.categoria_id?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></td>
+      <td><input data-k="cantidad" inputmode="decimal" value="${it.cantidad}" style="text-align:right"></td>
+      <td><input data-k="precio" inputmode="decimal" value="${it.precio}" style="text-align:right" placeholder="0,00"></td>
+      <td class="aliq ${esC?'hide':''}"><select data-k="alicuota">${optsAlic(it.alicuota ?? catAlic(it.categoria_id))}</select></td>
+      <td class="r num sub"></td><td><button class="btn sm danger" data-del="${i}" ${st.items.length<2?'disabled':''}>×</button></td></tr>`).join('');
+    $$('.aliq', el).forEach(x=>x.classList.toggle('hide', esC)); $('#lconiva',el).classList.toggle('hide', esC);
+    $$('#items [data-k]', el).forEach(inp => inp.oninput = inp.onchange = () => { const it=st.items[inp.closest('tr').dataset.i]; const k=inp.dataset.k;
+      it[k] = ['cantidad','precio'].includes(k) ? inp.value : k==='alicuota' ? alicVal(inp.value) : k==='categoria_id' ? Number(inp.value) : inp.value;
+      if (k==='descripcion' && inp.value) { const p = S.productos.find(x=>x.activo && x.nombre.toLowerCase()===inp.value.trim().toLowerCase());
+        if (p && it._prod !== p.id) { it._prod = p.id; if (p.categoria_id) it.categoria_id = p.categoria_id; it.alicuota = alicDe(p.alicuota); if (p.precio) it.precio = nf.format(p.precio); drawItems(); return; } }
+      if (k==='categoria_id') { it.alicuota = catAlic(it.categoria_id); drawItems(); } else calc(); });
+    $$('[data-del]', el).forEach(b => b.onclick = () => { st.items.splice(b.dataset.del,1); drawItems(); });
+    calc();
+  };
+  const itemsCalc = () => st.items.map(it => ({ categoria_id:Number(it.categoria_id), descripcion:it.descripcion || M.cat[it.categoria_id]?.nombre, cantidad:parseNum(it.cantidad), precio:parseNum(it.precio), alicuota: tipo()===11 ? 0 : alicVal(it.alicuota ?? catAlic(it.categoria_id)) }));
+  const calc = () => {
+    const its = itemsCalc(); const t = calcComprobante(its, tipo(), st.conIva);
+    $$('#items tr', el).forEach((tr,i)=> $('.sub',tr).textContent = money(its[i].subtotal));
+    const tp = tipo(); $('#tipo',el).innerHTML = `${TIPOS[tp]} <span class="pill">${esc(M.u[st.unidad].nombre.split(' (')[0])}</span>`;
+    const lines = tp===1 ? [['Neto gravado', netoGravado(t)], ...IVA_LINES.filter(([k])=>t[k]).map(([k,l])=>[l,t[k]]), ...(t.exento?[['Exento',t.exento]]:[])]
+      : tp===6 ? [['IVA contenido (Ley 27.743)', ivaDe(t)], ['Otros imp. nac. indirectos', 0]] : [];
+    $('#totales',el).innerHTML = lines.map(([k,v])=>`<div class="row" style="justify-content:space-between"><span class="mut">${k}</span><span class="num">${money(v)}</span></div>`).join('') + `<div class="row" style="justify-content:space-between;font-size:22px;font-weight:800;margin-top:6px"><span>Total</span><span class="num">${money(t.total)}</span></div>`;
+    const u = M.u[st.unidad]; $('#amb',el).innerHTML = !u.cuit || !u.pto_vta ? '⚠ Falta configurar CUIT y punto de venta' : u.arca_ambiente==='prod' ? `ARCA producción · CUIT ${esc(u.cuit)} · PV ${u.pto_vta}` : `<b style="color:var(--warn)">ARCA HOMOLOGACIÓN (pruebas, sin validez fiscal)</b>`;
+    return { its, t };
+  };
+  const drawCli = () => { $('#cliente',el).innerHTML = S.clientes.map(c=>`<option value="${c.id}" ${c.id==st.cliente?'selected':''}>${esc(c.nombre)}${c.doc_nro&&c.doc_nro!=='0'?' · '+esc(c.doc_nro):''}</option>`).join('');
+    const c = M.cli[st.cliente]; $('#cinfo',el).textContent = c ? `${COND_IVA[c.condicion_iva]||''} · ${DOC_TIPOS[c.doc_tipo]||''} ${c.doc_nro!=='0'?c.doc_nro:''}${c.telefono?' · '+c.telefono:''}` : ''; };
+  const drawCobro = () => { $('#cobro',el).innerHTML = `<optgroup label="Cobrado en">${optsCuentas(st.unidad, null, ['caja','banco','posnet'])}</optgroup><option value="">Pendiente de cobro</option>`; };
+  $('#unidad',el).onchange = e => { st.unidad = e.target.value; drawCobro(); drawItems(); };
+  $('#cliente',el).onchange = e => { st.cliente = Number(e.target.value); drawCli(); drawItems(); };
+  $('#fecha',el).onchange = e => st.fecha = e.target.value;
+  $('#coniva',el).onchange = e => { st.conIva = e.target.checked; calc(); };
+  $('#ncli',el).onclick = () => clienteForm(c => { st.cliente = c.id; drawCli(); drawItems(); });
+  $('#add',el).onclick = () => { st.items.push({ categoria_id:cats[0]?.id, descripcion:'', cantidad:1, precio:'' }); drawItems(); };
+  $('#emitir',el).onclick = async () => {
+    const { its, t } = calc(); const tp = tipo();
+    if (!(t.total > 0) || its.some(i=>!(i.cantidad>0)||!(i.precio>0))) return toast('Revisá cantidades y precios', true);
+    const cli = M.cli[st.cliente]; if (!cli) return toast('Elegí el cliente', true);
+    if (Number(cli.condicion_iva)===5 && t.total >= UMBRAL_CF && (Number(cli.doc_tipo)===99 || !Number(cli.doc_nro)))
+      return toast(`Desde ${money(UMBRAL_CF)} hay que identificar al consumidor final (RG 5700/25): cargá DNI/CUIT, nombre y domicilio del cliente.`, true);
+    const btn = $('#emitir',el); btn.disabled = true; btn.textContent = 'Emitiendo en ARCA…';
+    try {
+      const c = await emitirComprobante({ unidad:st.unidad, fecha:st.fecha, tipo:tp, cliente:cli, items:its, totales:t, cuentaCobro:$('#cobro',el).value });
+      exitoFactura(c); vFacturar(el);
+    } catch (e) { fail(e); } finally { btn.disabled = false; btn.textContent = 'Emitir comprobante'; }
+  };
+  drawCli(); drawCobro(); drawItems();
+}
+
+async function invokeArca(body){
+  const { data, error } = await sb.functions.invoke('arca', { body });
+  if (error) { let msg = error.message; try { const j = await error.context?.json?.(); msg = j?.error || msg; } catch {} throw new Error('ARCA: ' + msg); }
+  return data;
+}
+async function emitirComprobante({ unidad, fecha, tipo, cliente, items, totales, cuentaCobro, cbteAsocId=null, devolver=false }){
+  const servicio = items.map(i=>!!M.cat[i.categoria_id]?.es_servicio);
+  const concepto = servicio.every(Boolean) ? 2 : servicio.some(Boolean) ? 3 : 1;
+  const row = { clase:'venta', unidad_id:unidad, fecha, tipo_cbte:tipo, concepto, cliente_id:cliente.id, doc_tipo:cliente.doc_tipo, doc_nro:cliente.doc_nro,
+    cond_iva_receptor:cliente.condicion_iva, ...totales, items, estado:'borrador', cbte_asoc_id:cbteAsocId };
+  const { data:c, error } = await sb.from('comprobantes').insert(row).select().single(); if (error) throw error;
+  const r = await invokeArca({ action:'emitir', comprobante_id:c.id });
+  if (!r?.ok) throw new Error('ARCA rechazó el comprobante: ' + ([r?.error, ...(r?.errores||[]), ...(r?.observaciones||[])].filter(Boolean).join(' | ') || 'sin detalle') + '. Quedó guardado con estado "error" en Comprobantes para reintentar.');
+  if (cuentaCobro) await registrarCobro(r.comprobante, Number(cuentaCobro), fecha, devolver);
+  return r.comprobante;
+}
+async function registrarCobro(c, cuentaId, fecha, devolucion=false){
+  const g = {}; for (const it of c.items || []) g[it.categoria_id] = r2((g[it.categoria_id]||0) + Number(it.subtotal));
+  const cli = M.cli[c.cliente_id]?.nombre || '';
+  const rows = Object.entries(g).filter(([,v])=>v>0).map(([cat,v]) => ({ tipo: devolucion?'egreso':'ingreso', fecha, unidad_id:c.unidad_id, cuenta_id:cuentaId, categoria_id:Number(cat), monto:v, comprobante_id:c.id, cliente_id:c.cliente_id, descripcion:`${ABREV[c.tipo_cbte]} ${nroCbte(c)} ${cli}`.trim() }));
+  const { error } = await sb.from('movimientos').insert(rows); if (error) throw new Error('Comprobante emitido, pero no se pudo registrar el cobro: ' + error.message);
+}
+function exitoFactura(c){
+  const m = modal('Comprobante autorizado ✓', `<div style="text-align:center"><div style="font-size:20px;font-weight:800">${TIPOS[c.tipo_cbte]} ${nroCbte(c)}</div>
+    <div class="num" style="font-size:24px;margin:6px 0">${money(c.total)}</div><div class="mut">CAE ${esc(c.cae)} · vto. ${fdate(c.cae_vto)}</div>
+    ${c.arca_resp?.observaciones?.length?`<div class="badge warn" style="margin-top:8px">${esc(c.arca_resp.observaciones.join(' | '))}</div>`:''}</div>`,
+    { footer:`<button class="btn" id="dl">Descargar PDF</button>${puedeCompartirArchivos()?'<button class="btn" id="sh">Compartir</button>':''}<button class="btn pri" id="wa">Enviar por WhatsApp</button>` });
+  $('#dl',m).onclick = () => pdfComprobante(c, 'download').catch(fail);
+  if ($('#sh',m)) $('#sh',m).onclick = () => pdfComprobante(c, 'share').catch(fail);
+  $('#wa',m).onclick = () => enviarWhatsApp(c);
+}
+const puedeCompartirArchivos = () => { try { return !!navigator.canShare?.({ files:[new File([''], 'x.pdf', { type:'application/pdf' })] }); } catch { return false; } };
+
+/* ====================== WHATSAPP (PC y celular) ======================
+   Sube el PDF a un espacio privado y manda por WhatsApp (Web, Desktop o app) un link firmado que vence en 60 días. */
+const waTel = t => { let d = String(t||'').replace(/\D/g,''); if (!d) return '';
+  d = d.replace(/^00/, '').replace(/^0/, ''); if (d.startsWith('54')) d = d.slice(2); if (d.startsWith('9')) d = d.slice(1);
+  if (d.length === 12 && /^\d{2,4}15/.test(d)) d = d.replace(/^(\d{2,4})15/, '$1');   // 11-15-xxxx → 11xxxx
+  return '549' + d; };
+async function enviarWhatsApp(c, telefono){
+  const cli = M.cli[c.cliente_id] || {};
+  let tel = telefono ?? cli.telefono;
+  if (!tel) { tel = prompt('Número de WhatsApp del cliente (con código de área, ej. 11 5555-1234).\nDejalo vacío para elegir el contacto en WhatsApp.', '') ?? null; if (tel === null) return; }
+  const w = window.open('', '_blank');   // se abre en el clic para que el navegador no lo bloquee
+  try {
+    const { blob, nombre } = await buildPdf(c);
+    const path = `${c.unidad_id}/${c.fecha.slice(0,7)}/${nombre}`;
+    const up = await sb.storage.from('comprobantes').upload(path, blob, { upsert:true, contentType:'application/pdf' });
+    if (up.error) throw up.error;
+    const { data:sig, error } = await sb.storage.from('comprobantes').createSignedUrl(path, 60*86400); if (error) throw error;
+    sb.from('comprobantes').update({ pdf_path:path }).eq('id', c.id).then(()=>{});
+    if (tel && !cli.telefono && cli.id && canWrite()) sb.from('clientes').update({ telefono:tel }).eq('id', cli.id).then(()=>{ cli.telefono = tel; });
+    const u = M.u[c.unidad_id];
+    const txt = `Hola${cli.nombre && cli.nombre!=='Consumidor Final' ? ' '+cli.nombre.split(' ')[0] : ''}! Te enviamos tu ${TIPOS[c.tipo_cbte]} ${nroCbte(c)} de ${u.razon_social||u.nombre} por ${money(c.total)}.\nDescargala acá: ${sig.signedUrl}\nGracias por elegirnos. 🐾`;
+    const url = `https://wa.me/${waTel(tel)}?text=${encodeURIComponent(txt)}`;
+    if (w) w.location.href = url; else location.href = url;
+  } catch (e) { if (w) w.close(); fail(e); }
+}
+
+/* ====================== PDF CON QR Y LEYENDAS ======================
+   RG 1415 / RG 4291 (datos del emisor y receptor, CAE, QR), RG 5614 (Transparencia Fiscal Ley 27.743),
+   RG 5700 (leyenda "A CONSUMIDOR FINAL"), Ley CABA 2696 (teléfono 147 en comprobantes a consumidores finales). */
+async function buildPdf(c){
+  await Promise.all([loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js'), loadScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js')]);
+  const { jsPDF } = window.jspdf; const d = new jsPDF({ unit:'mm', format:'a4' });
+  const u = M.u[c.unidad_id], cli = M.cli[c.cliente_id] || {}, L = LETRA[c.tipo_cbte] || '';
+  const W = 210, X = 12, R = W-12, CF = Number(c.cond_iva_receptor) === 5;
+  d.setDrawColor(60); d.setLineWidth(0.3);
+  d.rect(X, 10, R-X, 46); d.line(W/2, 24, W/2, 56);
+  d.rect(W/2-8, 10, 16, 14); d.setFont('helvetica','bold'); d.setFontSize(24); d.text(L, W/2, 20.5, { align:'center' });
+  d.setFontSize(6.5); d.text('COD. ' + String(c.tipo_cbte).padStart(3,'0'), W/2, 23.2, { align:'center' });
+  const lg = await logoData();
+  if (lg) { try { d.addImage(lg, lg.includes('image/png')?'PNG':'JPEG', X+3, 13, 20, 20); } catch {} }
+  const lx = lg ? X+26 : X+4;
+  d.setFontSize(12); d.text(d.splitTextToSize(u.razon_social || u.nombre, W/2 - lx - 10), lx, 19);
+  d.setFont('helvetica','normal'); d.setFontSize(8.5);
+  d.text(d.splitTextToSize(`Domicilio comercial: ${u.domicilio || ''}`, W/2-X-10), X+4, 40);
+  d.text(`Condición frente al IVA: ${u.condicion_iva==='RI'?'IVA Responsable Inscripto':'Responsable Monotributo'}`, X+4, 51);
+  d.setFont('helvetica','bold'); d.setFontSize(15); d.text(TIPOS[c.tipo_cbte].replace(/ [ABC]$/,'').toUpperCase(), W/2+12, 18);
+  d.setFontSize(9.5); d.text(`Punto de Venta: ${String(c.pto_vta).padStart(5,'0')}    Comp. Nro: ${String(c.numero).padStart(8,'0')}`, W/2+12, 29);
+  d.setFont('helvetica','normal'); d.setFontSize(8.5);
+  [`Fecha de Emisión: ${fdate(c.fecha)}`, `CUIT: ${u.cuit||''}`, `Ingresos Brutos: ${u.iibb||''}`, `Fecha de Inicio de Actividades: ${u.inicio_act?fdate(u.inicio_act):''}`].forEach((t,i)=>d.text(t, W/2+12, 36+i*5));
+  // receptor
+  let y = 58; d.rect(X, y, R-X, CF ? 25 : 20);
+  if (CF) { d.setFont('helvetica','bold'); d.text('A CONSUMIDOR FINAL', X+4, y+5); d.setFont('helvetica','normal'); y += 5; }
+  d.text(`${DOC_TIPOS[c.doc_tipo]||'Doc.'}: ${c.doc_nro && c.doc_nro!=='0' ? c.doc_nro : '-'}`, X+4, y+5);
+  d.text(`Apellido y Nombre / Razón Social: ${cli.nombre||'Consumidor Final'}`, X+60, y+5, { maxWidth:R-X-64 });
+  d.text(`Condición frente al IVA: ${COND_IVA[c.cond_iva_receptor]||''}`, X+4, y+11);
+  d.text(`Domicilio: ${cli.domicilio||'-'}`, X+100, y+11, { maxWidth:R-X-104 });
+  d.text(`Condición de venta: Contado`, X+4, y+16.5);
+  if (c.concepto && c.concepto !== 1) d.text(`Período facturado: ${fdate(c.fecha)} al ${fdate(c.fecha)} · Vto. pago: ${fdate(c.fecha)}`, X+60, y+16.5);
+  if (c.cbte_asoc_id) { const { data:o } = await sb.from('comprobantes').select('tipo_cbte,pto_vta,numero').eq('id', c.cbte_asoc_id).maybeSingle(); if (o) d.text(`Comprobante asociado: ${TIPOS[o.tipo_cbte]} ${nroCbte(o)}`, X+4, y+21); }
+  // ítems
+  const discr = L === 'A';
+  const cols = discr ? [['Descripción',X+2],['Cant.',118],['P. Unit. neto',146],['IVA',162],['Subtotal neto',R-2]] : [['Descripción',X+2],['Cant.',130],['P. Unitario',162],['Subtotal',R-2]];
+  y = 92; d.setFillColor(235); d.rect(X, y-5, R-X, 7, 'F'); d.setFont('helvetica','bold');
+  cols.forEach(([t,x],i)=>d.text(t, x, y, { align: i===0?'left':'right' })); d.setFont('helvetica','normal');
+  y += 7;
+  for (const it of c.items || []) {
+    const q = Number(it.cantidad)||1;
+    const vals = discr ? [it.descripcion, nf.format(q), nf.format(r2(it.neto/q)), alicTxt(alicVal(it.alicuota)), nf.format(it.neto)] : [it.descripcion, nf.format(q), nf.format(r2(it.subtotal/q)), nf.format(it.subtotal)];
+    const lines = d.splitTextToSize(String(vals[0]||''), discr?92:105);
+    d.text(lines, X+2, y); cols.slice(1).forEach(([,x],i)=>d.text(String(vals[i+1]), x, y, { align:'right' }));
+    y += 5 * lines.length + 1; if (y > 205) { d.addPage(); y = 20; }
+  }
+  // totales
+  y = Math.max(y + 4, 196); d.line(X, y-4, R, y-4);
+  const ivaLbl = { iva21:'IVA 21%', iva105:'IVA 10,5%', iva27:'IVA 27%', iva5:'IVA 5%', iva25:'IVA 2,5%' };
+  const tot = discr
+    ? [['Importe Neto Gravado', netoGravado(c)], ...Object.entries(ivaLbl).filter(([k])=>Number(c[k])).map(([k,l])=>[l,c[k]]), ...(Number(c.exento)?[['Importe Exento',c.exento]]:[]), ['Importe Otros Tributos', 0]]
+    : [['Subtotal', c.total], ['Importe Otros Tributos', 0]];
+  d.setFontSize(9.5); const ty0 = y; tot.forEach(([k,v])=>{ d.text(k+': $', 168, y, { align:'right' }); d.text(nf.format(v), R-2, y, { align:'right' }); y += 5.5; });
+  d.setFont('helvetica','bold'); d.setFontSize(12); d.text('Importe Total: $', 168, y+1, { align:'right' }); d.text(nf.format(c.total), R-2, y+1, { align:'right' });
+  d.setFont('helvetica','normal');
+  // Régimen de Transparencia Fiscal al Consumidor (RG 5614): espacio inferior izquierdo, para comprobantes a consumidor final con IVA
+  if (u.condicion_iva === 'RI' && (L === 'B' || CF)) {
+    d.setFontSize(8.5); d.setFont('helvetica','bold'); d.text('Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)', X+2, ty0);
+    d.setFont('helvetica','normal'); d.text(`IVA Contenido: $ ${nf.format(ivaDe(c))}`, X+2, ty0+5); d.text(`Otros Impuestos Nacionales Indirectos: $ ${nf.format(c.otros_imp_nac||0)}`, X+2, ty0+10);
+  }
+  // QR (RG 4892)
+  const qrData = { ver:1, fecha:c.fecha, cuit:Number(String(u.cuit).replace(/\D/g,'')), ptoVta:c.pto_vta, tipoCmp:c.tipo_cbte, nroCmp:Number(c.numero), importe:Number(c.total), moneda:'PES', ctz:1, tipoDocRec:c.doc_tipo, nroDocRec:Number(String(c.doc_nro||'0').replace(/\D/g,''))||0, tipoCodAut:'E', codAut:Number(c.cae) };
+  const url = 'https://www.afip.gob.ar/fe/qr/?p=' + btoa(JSON.stringify(qrData));
+  const qr = window.qrcode(0, 'M'); qr.addData(url); qr.make();
+  const n = qr.getModuleCount(), sz = 32, cell = sz/n, qy = 240; d.setFillColor(0);
+  for (let r=0;r<n;r++) for (let k=0;k<n;k++) if (qr.isDark(r,k)) d.rect(X+cell*k, qy+cell*r, cell+0.02, cell+0.02, 'F');
+  d.setFont('helvetica','bold'); d.setFontSize(11); d.text('Comprobante Autorizado', X+38, qy+7);
+  d.setFont('helvetica','normal'); d.setFontSize(9); d.text(`CAE N°: ${c.cae}`, R-2, qy+7, { align:'right' }); d.text(`Fecha de Vto. de CAE: ${fdate(c.cae_vto)}`, R-2, qy+12.5, { align:'right' });
+  d.setFontSize(7.5); d.text('Esta Agencia no se responsabiliza por los datos ingresados en el detalle de la operación', X+38, qy+12.5);
+  // Ley CABA 2696: comprobantes a consumidores finales
+  if (CF) { d.setFont('helvetica','bold'); d.setFontSize(9.5); d.text('Teléfono Gratuito CABA, Área de Defensa y Protección al Consumidor: 147', X+38, qy+22); d.setFont('helvetica','normal'); }
+  if (c.arca_resp?.ambiente === 'homo') { d.setTextColor(200,0,0); d.setFontSize(30); d.text('HOMOLOGACIÓN - SIN VALIDEZ', W/2, 160, { align:'center', angle:30 }); d.setTextColor(0); }
+  const nombre = `${ABREV[c.tipo_cbte].replace(' ','')}_${nroCbte(c)}.pdf`;
+  return { doc:d, blob:d.output('blob'), nombre };
+}
+async function pdfComprobante(c, modo='download'){
+  const { doc, blob, nombre } = await buildPdf(c); const u = M.u[c.unidad_id];
+  if (modo === 'share') { const file = new File([blob], nombre, { type:'application/pdf' });
+    if (navigator.canShare?.({ files:[file] })) { try { await navigator.share({ files:[file], title:nombre, text:`${TIPOS[c.tipo_cbte]} ${nroCbte(c)} - ${u.razon_social||u.nombre}` }); return; } catch (e) { if (e.name === 'AbortError') return; } } }
+  doc.save(nombre);
+}
+
+/* ====================== COMPROBANTES ====================== */
+async function vComprobantes(el){
+  const st = vComprobantes.st ||= { tab:'venta', desde: S.rol==='mostrador' ? addDays(hoy(),-60) : iniMes(), hasta: hoy(), unidad:'' };
+  el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h1>Comprobantes</h1><div class="row">${canWrite()?'<a class="btn pri" href="#/facturar">+ Facturar</a><button class="btn" id="ncompra">+ Factura de proveedor</button>':''}<button class="btn" id="xls">Exportar (Libro IVA)</button></div></div>
+    <div class="tabs"><button data-t="venta" class="${st.tab==='venta'?'on':''}">Ventas emitidas</button><button data-t="compra" class="${st.tab==='compra'?'on':''}">Compras recibidas</button></div>
+    <div class="card" style="margin-bottom:14px"><div class="grid g3"><label class="f">Desde<input type="date" id="desde" value="${st.desde}"></label><label class="f">Hasta<input type="date" id="hasta" value="${st.hasta}"></label>
+      <label class="f">Unidad<select id="unidad"><option value="">Todas</option>${optsUnidades(st.unidad, u=>u.id!=='B')}</select></label></div></div>
+    <div class="card tight scroll" id="tabla"></div>`;
+  let rows = [], cobros = {};
+  const load = async () => {
+    let q = sb.from('comprobantes').select('*').eq('clase', st.tab).gte('fecha', st.desde).lte('fecha', st.hasta).order('fecha',{ascending:false}).order('id',{ascending:false});
+    if (st.unidad) q = q.eq('unidad_id', st.unidad);
+    const { data, error } = await q; if (error) return fail(error); rows = data;
+    cobros = {};
+    if (rows.length) { const { data:mv } = await sb.from('movimientos').select('comprobante_id,monto,tipo').in('comprobante_id', rows.map(r=>r.id)); for (const m of mv||[]) cobros[m.comprobante_id] = (cobros[m.comprobante_id]||0) + Number(m.monto); }
+    draw();
+  };
+  const draw = () => {
+    if (!rows.length) { $('#tabla',el).innerHTML = '<div class="empty">Sin comprobantes en el período.</div>'; return; }
+    if (st.tab === 'venta') {
+      $('#tabla',el).innerHTML = `<table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Cliente</th><th class="hm">Unidad</th><th class="r">Total</th><th>Estado</th><th></th></tr></thead><tbody>${rows.map(c=>{
+        const est = c.estado==='emitido' ? (cobros[c.id] ? '<span class="badge ok">Cobrado</span>' : ES_NC(c.tipo_cbte) ? '<span class="badge ok">Emitida</span>' : '<span class="badge warn">A cobrar</span>') : c.estado==='error' ? `<span class="badge err" title="${esc([...(c.arca_resp?.errores||[]),...(c.arca_resp?.observaciones||[])].join(' | '))}">Error ARCA</span>` : `<span class="badge">${esc(c.estado)}</span>`;
+        return `<tr><td>${fdate(c.fecha)}</td><td><b>${ABREV[c.tipo_cbte]}</b> <span class="num">${nroCbte(c)}</span>${c.arca_resp?.ambiente==='homo'?' <span class="badge warn">homo</span>':''}</td><td>${esc(M.cli[c.cliente_id]?.nombre)}</td><td class="hm">${uTag(c.unidad_id)}</td>
+        <td class="r num">${ES_NC(c.tipo_cbte)?'−':''}${money(c.total)}</td><td>${est}</td><td style="white-space:nowrap">${c.cae?`<button class="btn sm" data-pdf="${c.id}">PDF</button> <button class="btn sm" data-wa="${c.id}" title="Enviar por WhatsApp">WhatsApp</button>`:''}
+        ${canWrite() && c.cae && !ES_NC(c.tipo_cbte) ? ` <button class="btn sm" data-nc="${c.id}">NC</button>`:''}
+        ${canWrite() && c.cae && !cobros[c.id] && !ES_NC(c.tipo_cbte) ? ` <button class="btn sm" data-cob="${c.id}">Cobrar</button>`:''}
+        ${canWrite() && !c.cae ? ` <button class="btn sm pri" data-re="${c.id}">Reintentar</button> <button class="btn sm danger" data-bo="${c.id}">Borrar</button>`:''}</td></tr>`; }).join('')}</tbody></table>`;
+    } else {
+      $('#tabla',el).innerHTML = `<table><thead><tr><th>Fecha</th><th>Comprobante</th><th>Proveedor</th><th class="hm">Unidad</th><th class="r hm">Neto</th><th class="r hm">IVA</th><th class="r">Total</th><th></th></tr></thead><tbody>${rows.map(c=>`<tr>
+        <td>${fdate(c.fecha)}</td><td><b>${ABREV[c.tipo_cbte]||''}</b> <span class="num">${nroCbte(c)}</span></td><td>${esc(M.prov[c.proveedor_id]?.nombre)}</td><td class="hm">${uTag(c.unidad_id)}</td>
+        <td class="r num hm">${money(Number(c.neto21)+Number(c.neto105)+Number(c.neto27))}</td><td class="r num hm">${money(ivaDe(c))}</td><td class="r num">${ES_NC(c.tipo_cbte)?'−':''}${money(c.total)}</td>
+        <td>${isAdmin()?`<button class="btn sm danger" data-bc="${c.id}">Borrar</button>`:''}</td></tr>`).join('')}</tbody></table>`;
+    }
+    const byId = id => rows.find(r=>r.id==id);
+    $$('[data-pdf]',el).forEach(b=>b.onclick=()=>pdfComprobante(byId(b.dataset.pdf)).catch(fail));
+    $$('[data-wa]',el).forEach(b=>b.onclick=()=>enviarWhatsApp(byId(b.dataset.wa)));
+    $$('[data-nc]',el).forEach(b=>b.onclick=()=>notaCredito(byId(b.dataset.nc), load));
+    $$('[data-cob]',el).forEach(b=>b.onclick=()=>cobrarForm(byId(b.dataset.cob), load));
+    $$('[data-re]',el).forEach(b=>b.onclick=async()=>{ b.disabled=true; b.textContent='…'; try { const r = await invokeArca({ action:'emitir', comprobante_id:Number(b.dataset.re) }); if (!r.ok) throw new Error([r.error,...(r.errores||[]),...(r.observaciones||[])].filter(Boolean).join(' | ')); exitoFactura(r.comprobante); load(); } catch(e){ fail(e); b.disabled=false; b.textContent='Reintentar'; } });
+    $$('[data-bo]',el).forEach(b=>b.onclick=async()=>{ if(!await confirmar('¿Borrar este borrador sin CAE?'))return; const {error}=await sb.from('comprobantes').delete().eq('id',b.dataset.bo); error?fail(error):load(); });
+    $$('[data-bc]',el).forEach(b=>b.onclick=async()=>{ if(!await confirmar('¿Borrar esta factura de compra? Los pagos vinculados quedan sin comprobante.'))return; await sb.from('movimientos').update({comprobante_id:null}).eq('comprobante_id',b.dataset.bc); const {error}=await sb.from('comprobantes').delete().eq('id',b.dataset.bc); error?fail(error):load(); });
+  };
+  $$('.tabs button',el).forEach(b=>b.onclick=()=>{ st.tab=b.dataset.t; vComprobantes(el); });
+  ['desde','hasta','unidad'].forEach(k => $('#'+k,el).onchange = e => { st[k]=e.target.value; load(); });
+  if ($('#ncompra',el)) $('#ncompra',el).onclick = () => compraForm({}, load);
+  $('#xls',el).onclick = () => { const sg = c => ES_NC(c.tipo_cbte) ? -1 : 1;
+    exportXLSX(`libro_iva_${st.tab}s_${st.desde}_${st.hasta}.xlsx`, { [st.tab==='venta'?'IVA Ventas':'IVA Compras']: rows.filter(c=>c.estado!=='borrador'&&c.estado!=='error').map(c=>({
+      Fecha:c.fecha, Unidad:M.u[c.unidad_id]?.nombre, Tipo:TIPOS[c.tipo_cbte], 'Pto Vta':c.pto_vta, Número:c.numero,
+      [st.tab==='venta'?'Cliente':'Proveedor']: st.tab==='venta' ? M.cli[c.cliente_id]?.nombre : M.prov[c.proveedor_id]?.nombre,
+      'CUIT/Doc': st.tab==='venta' ? c.doc_nro : M.prov[c.proveedor_id]?.cuit,
+      'Neto 21%':sg(c)*c.neto21, 'IVA 21%':sg(c)*c.iva21, 'Neto 10,5%':sg(c)*c.neto105, 'IVA 10,5%':sg(c)*c.iva105, 'Neto 27%':sg(c)*c.neto27, 'IVA 27%':sg(c)*c.iva27,
+      'Exento/No grav.':sg(c)*(Number(c.exento)+Number(c.no_gravado)), 'Perc. IVA':sg(c)*c.perc_iva, 'Perc. IIBB':sg(c)*c.perc_iibb, 'Otros trib.':sg(c)*c.otros_trib, Total:sg(c)*c.total, CAE:c.cae||'' })) }); };
+  await load();
+}
+function cobrarForm(c, onDone){
+  const m = modal('Registrar cobro', `<div><b>${ABREV[c.tipo_cbte]} ${nroCbte(c)}</b> · ${esc(M.cli[c.cliente_id]?.nombre)} · <span class="num">${money(c.total)}</span></div>
+    <div class="grid g2"><label class="f">Fecha<input type="date" id="f" value="${hoy()}"></label><label class="f">Cobrado en<select id="cta">${optsCuentas(c.unidad_id, null, ['caja','banco','posnet'])}</select></label></div>`, { footer:'<button class="btn pri" id="ok">Registrar</button>' });
+  $('#ok',m).onclick = async () => { try { await registrarCobro(c, Number($('#cta',m).value), $('#f',m).value); m.close(); toast('Cobro registrado'); onDone?.(); } catch(e){ fail(e); } };
+}
+function notaCredito(c, onDone){
+  const m = modal('Nota de crédito', `<div>Sobre <b>${TIPOS[c.tipo_cbte]} ${nroCbte(c)}</b> · ${esc(M.cli[c.cliente_id]?.nombre)} · total <span class="num">${money(c.total)}</span></div>
+    <label class="f">Importe a acreditar (total o parcial)<input id="imp" inputmode="decimal" value="${nf.format(c.total)}" style="text-align:right"></label>
+    <label class="f">¿Se devuelve dinero?<select id="dev"><option value="">No (solo anula el saldo)</option>${optsCuentas(c.unidad_id,null,['caja','banco','posnet'])}</select></label>
+    <p class="mut" style="font-size:13px;margin:0">Si es parcial, se reducen todos los ítems en la misma proporción.</p>`, { footer:'<button class="btn pri" id="ok">Emitir nota de crédito</button>' });
+  $('#ok',m).onclick = async () => {
+    const imp = r2(parseNum($('#imp',m).value)); if (!(imp>0) || imp > Number(c.total)+0.001) return toast('Importe inválido', true);
+    const f = imp / Number(c.total); const tipo = NC_DE[c.tipo_cbte];
+    let items = (c.items||[]).map(it => ({ categoria_id:it.categoria_id, descripcion:'Bonificación/anulación: '+it.descripcion, cantidad:1, precio:r2(Number(it.subtotal)*f), alicuota:it.alicuota }));
+    let t = calcComprobante(items, tipo, true);
+    const dif = r2(imp - t.total); if (Math.abs(dif) >= 0.01 && items.length) { items[0].precio = r2(items[0].precio + dif); t = calcComprobante(items, tipo, true); }
+    const b = $('#ok',m); b.disabled = true; b.textContent = 'Emitiendo…';
+    try { const nc = await emitirComprobante({ unidad:c.unidad_id, fecha:hoy(), tipo, cliente:M.cli[c.cliente_id], items, totales:t, cuentaCobro:$('#dev',m).value, cbteAsocId:c.id, devolver:true });
+      m.close(); exitoFactura(nc); onDone?.(); } catch(e){ fail(e); b.disabled=false; b.textContent='Emitir nota de crédito'; }
+  };
+}
+
+/* ====================== PROVEEDORES ====================== */
+function proveedorForm(p={}, onSaved){
+  const m = modal(p.id?'Editar proveedor':'Nuevo proveedor', `<div class="grid g2">
+    <label class="f" style="grid-column:1/-1">Razón social<input id="n" value="${esc(p.nombre||'')}"></label>
+    <label class="f">CUIT<input id="cuit" inputmode="numeric" value="${esc(p.cuit||'')}"></label>
+    <label class="f">Condición IVA<select id="ci">${['Responsable Inscripto','Monotributo','Exento','Consumidor Final'].map(x=>`<option ${p.condicion_iva===x?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label class="f">Categoría de gasto habitual<select id="cat"><option value="">—</option>${optsCats('egreso', p.categoria_id)}</select></label>
+    <label class="f">Teléfono<input id="te" value="${esc(p.telefono||'')}"></label>
+    <label class="f" style="grid-column:1/-1">Email<input id="em" value="${esc(p.email||'')}"></label></div>`, { footer:'<button class="btn pri" id="g">Guardar</button>' });
+  $('#g',m).onclick = async () => { const row = { nombre:$('#n',m).value.trim(), cuit:$('#cuit',m).value.replace(/\D/g,'')||null, condicion_iva:$('#ci',m).value, categoria_id:Number($('#cat',m).value)||null, telefono:$('#te',m).value||null, email:$('#em',m).value||null };
+    if (!row.nombre) return toast('Falta la razón social', true); if (row.cuit && row.cuit.length!==11) return toast('La CUIT debe tener 11 dígitos', true);
+    const { data, error } = await (p.id ? sb.from('proveedores').update(row).eq('id',p.id).select().single() : sb.from('proveedores').insert(row).select().single());
+    if (error) return fail(error); await loadMaestros(); m.close(); toast('Proveedor guardado'); onSaved?.(data); };
+}
+function compraForm(pre={}, onSaved){
+  const f = (id,lbl) => `<label class="f">${lbl}<input id="${id}" inputmode="decimal" style="text-align:right" placeholder="0,00"></label>`;
+  const m = modal('Factura de proveedor', `<div class="grid g3">
+    <label class="f" style="grid-column:span 2">Proveedor<div class="row" style="flex-wrap:nowrap"><select id="prov" class="grow"><option value="">Elegir…</option>${optsProv(pre.proveedor_id)}</select><button class="btn" type="button" id="np">+</button></div></label>
+    <label class="f">Unidad<select id="unidad">${optsUnidades('SOC', u=>u.id!=='B')}</select></label>
+    <label class="f">Tipo<select id="tipo">${[1,6,11,3,8,13,2,7,12,81,82,111,99].map(t=>`<option value="${t}">${TIPOS[t]}</option>`).join('')}</select></label>
+    <label class="f">Punto de venta<input id="pv" inputmode="numeric"></label><label class="f">Número<input id="nro" inputmode="numeric"></label>
+    <label class="f">Fecha<input type="date" id="fecha" value="${hoy()}"></label><label class="f">Vencimiento<input type="date" id="vto"></label>
+    <label class="f">Categoría de gasto<select id="cat">${optsCats('egreso')}</select></label></div>
+    <div class="grid g3" id="imps">${f('neto21','Neto 21%')}${f('iva21','IVA 21%')}${f('neto105','Neto 10,5%')}${f('iva105','IVA 10,5%')}${f('neto27','Neto 27%')}${f('iva27','IVA 27%')}${f('exento','Exento / no gravado')}${f('perc_iva','Percepción IVA')}${f('perc_iibb','Percepción IIBB')}${f('otros_trib','Otros tributos')}
+      <label class="f">Total<input id="total" inputmode="decimal" style="text-align:right;font-weight:800"></label></div>
+    <p class="mut" style="font-size:12.5px;margin:0">Para facturas B o C cargá todo en "Total" (o en Exento): el IVA no es computable.</p>
+    <label class="row" style="gap:8px"><input type="checkbox" id="pagada"> Pagada en el momento con <select id="cta" style="width:auto" disabled></select></label>`,
+    { wide:true, footer:'<button class="btn pri" id="g">Guardar</button>' });
+  const flds = ['neto21','iva21','neto105','iva105','neto27','iva27','exento','perc_iva','perc_iibb','otros_trib'];
+  const sum = () => r2(flds.reduce((a,k)=>a+parseNum($('#'+k,m).value),0));
+  let totalManual = false;
+  flds.forEach(k => $('#'+k,m).oninput = () => { if (k==='neto21' && !$('#iva21',m).dataset.t) $('#iva21',m).value = nf.format(r2(parseNum($('#neto21',m).value)*0.21));
+    if (k==='neto105' && !$('#iva105',m).dataset.t) $('#iva105',m).value = nf.format(r2(parseNum($('#neto105',m).value)*0.105));
+    if (k.startsWith('iva')) $('#'+k,m).dataset.t = 1; if (!totalManual) $('#total',m).value = nf.format(sum()); });
+  $('#total',m).oninput = () => totalManual = true;
+  const fillCta = () => $('#cta',m).innerHTML = optsCuentas($('#unidad',m).value, null, ['caja','banco','tarjeta']);
+  $('#unidad',m).onchange = fillCta; fillCta();
+  $('#pagada',m).onchange = e => $('#cta',m).disabled = !e.target.checked;
+  $('#prov',m).onchange = () => { const p = M.prov[$('#prov',m).value]; if (p?.categoria_id) $('#cat',m).value = p.categoria_id; if (p?.condicion_iva==='Monotributo') $('#tipo',m).value = 11; };
+  $('#prov',m).onchange();
+  $('#np',m).onclick = () => proveedorForm({}, p => { $('#prov',m).innerHTML = `<option value="">Elegir…</option>${optsProv(p.id)}`; });
+  $('#g',m).onclick = async () => {
+    const pid = Number($('#prov',m).value); if (!pid) return toast('Elegí el proveedor', true);
+    const total = r2(parseNum($('#total',m).value)); if (!(total>0)) return toast('El total debe ser mayor a cero', true);
+    const row = { clase:'compra', estado:'registrado', unidad_id:$('#unidad',m).value, proveedor_id:pid, tipo_cbte:Number($('#tipo',m).value), pto_vta:Number($('#pv',m).value)||null, numero:Number($('#nro',m).value)||null,
+      fecha:$('#fecha',m).value, vto:$('#vto',m).value||null, total, items:[{ categoria_id:Number($('#cat',m).value) }] };
+    flds.forEach(k => row[k] = r2(parseNum($('#'+k,m).value)));
+    if (Math.abs(sum() - total) > 0.05 && sum() > 0 && !(await confirmar(`La suma de los importes (${money(sum())}) no coincide con el total (${money(total)}). ¿Guardar igual?`))) return;
+    const { data:c, error } = await sb.from('comprobantes').insert(row).select().single(); if (error) return fail(error);
+    if ($('#pagada',m).checked && !ES_NC(row.tipo_cbte)) {
+      const { error:e2 } = await sb.from('movimientos').insert({ tipo:'egreso', fecha:row.fecha, unidad_id:row.unidad_id, cuenta_id:Number($('#cta',m).value), categoria_id:Number($('#cat',m).value), monto:total, proveedor_id:pid, comprobante_id:c.id, descripcion:`Pago ${ABREV[row.tipo_cbte]} ${nroCbte(row)}` });
+      if (e2) fail(e2);
+    }
+    m.close(); toast('Factura registrada'); onSaved?.();
+  };
+}
+async function pagoForm(pre={}, onSaved){
+  const p = M.prov[pre.proveedor_id];
+  movForm({ tipo:'egreso', proveedor_id:pre.proveedor_id, categoria_id:p?.categoria_id || S.categorias.find(c=>c.nombre==='Otros gastos')?.id, descripcion: p ? `Pago a ${p.nombre}` : '', monto:pre.monto }, onSaved);
+}
+async function ctacte(p){
+  const [{ data:fc }, { data:pg }] = await Promise.all([
+    sb.from('comprobantes').select('*').eq('clase','compra').eq('proveedor_id',p.id),
+    sb.from('movimientos').select('*').eq('tipo','egreso').eq('proveedor_id',p.id)]);
+  const lines = [...(fc||[]).map(c=>({ fecha:c.fecha, txt:`${TIPOS[c.tipo_cbte]} ${nroCbte(c)}`, debe: ES_NC(c.tipo_cbte)?0:Number(c.total), haber: ES_NC(c.tipo_cbte)?Number(c.total):0, vto:c.vto })),
+    ...(pg||[]).map(mv=>({ fecha:mv.fecha, txt:`Pago · ${M.cta[mv.cuenta_id]?.nombre}${mv.descripcion?' · '+mv.descripcion:''}`, debe:0, haber:Number(mv.monto) }))].sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  let s = 0; lines.forEach(l => l.saldo = s = r2(s + l.debe - l.haber));
+  const m = modal(`Cuenta corriente · ${esc(p.nombre)}`, `<div class="scroll"><table><thead><tr><th>Fecha</th><th>Concepto</th><th class="r">Debe</th><th class="r">Haber</th><th class="r">Saldo</th></tr></thead><tbody>
+    ${lines.map(l=>`<tr><td>${fdate(l.fecha)}</td><td>${esc(l.txt)}${l.vto?` <span class="mut">vto ${fdate(l.vto)}</span>`:''}</td><td class="r num">${l.debe?money(l.debe):''}</td><td class="r num">${l.haber?money(l.haber):''}</td><td class="r num"><b>${money(l.saldo)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="empty">Sin movimientos</td></tr>'}
+    </tbody></table></div>`, { wide:true, footer:`<button class="btn" id="x">Exportar</button>${canWrite()?'<button class="btn" id="f">+ Factura</button><button class="btn pri" id="pg">+ Pago</button>':''}` });
+  $('#x',m).onclick = () => exportXLSX(`ctacte_${p.nombre}.xlsx`, { 'Cta cte': lines.map(l=>({ Fecha:l.fecha, Concepto:l.txt, Debe:l.debe, Haber:l.haber, Saldo:l.saldo })) });
+  if ($('#f',m)) { $('#f',m).onclick = () => { m.close(); compraForm({ proveedor_id:p.id }, route); }; $('#pg',m).onclick = () => { m.close(); pagoForm({ proveedor_id:p.id, monto: s>0?s:undefined }, route); }; }
+}
+async function vProveedores(el){
+  const { data:cc } = canSee() ? await sb.from('v_ctacte_proveedores').select('*') : { data:[] };
+  const sal = Object.fromEntries((cc||[]).map(x=>[x.proveedor_id, r2(Number(x.facturado)-Number(x.pagado))]));
+  el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h1>Proveedores</h1><div class="row">${canWrite()?'<button class="btn" id="np">+ Proveedor</button><button class="btn" id="nf">+ Factura</button><button class="btn pri" id="pg">+ Pago</button>':''}</div></div>
+    <div class="card" style="margin-bottom:14px"><input id="q" placeholder="Buscar proveedor…"></div><div class="card tight scroll" id="t"></div>`;
+  const draw = (q='') => { const f = S.proveedores.filter(p=>!q||(p.nombre+' '+(p.cuit||'')).toLowerCase().includes(q.toLowerCase()));
+    $('#t',el).innerHTML = f.length ? `<table><thead><tr><th>Proveedor</th><th class="hm">CUIT</th><th class="hm">Categoría</th>${canSee()?'<th class="r">Saldo</th>':''}<th></th></tr></thead><tbody>${f.map(p=>`<tr>
+      <td><b>${esc(p.nombre)}</b><div class="mut" style="font-size:12px">${esc(p.condicion_iva||'')}</div></td><td class="hm num">${esc(p.cuit||'')}</td><td class="hm">${esc(M.cat[p.categoria_id]?.nombre||'')}</td>
+      ${canSee()?`<td class="r num ${sal[p.id]>0?'neg':''}">${money(sal[p.id]||0)}</td>`:''}
+      <td style="white-space:nowrap">${canSee()?`<button class="btn sm" data-cc="${p.id}">Cta. cte.</button>`:''} ${canWrite()?`<button class="btn sm" data-ed="${p.id}">Editar</button>`:''}</td></tr>`).join('')}
+      ${canSee()?`<tr class="tot"><td colspan="3" class="hm">Total adeudado</td><td class="r num">${money(Object.values(sal).reduce((a,b)=>a+b,0))}</td><td></td></tr>`:''}</tbody></table>` : '<div class="empty">Todavía no hay proveedores cargados.</div>';
+    $$('[data-cc]',el).forEach(b=>b.onclick=()=>ctacte(M.prov[b.dataset.cc]));
+    $$('[data-ed]',el).forEach(b=>b.onclick=()=>proveedorForm(M.prov[b.dataset.ed], route)); };
+  $('#q',el).oninput = e => draw(e.target.value);
+  if ($('#np',el)) { $('#np',el).onclick=()=>proveedorForm({}, route); $('#nf',el).onclick=()=>compraForm({}, route); $('#pg',el).onclick=()=>pagoForm({}, route); }
+  draw();
+}
+
+/* ====================== CONCILIACIONES ====================== */
+async function vConciliacion(el){
+  const ctas = S.cuentas.filter(c=>['banco','posnet','tarjeta'].includes(c.tipo));
+  const st = vConciliacion.st ||= { cuenta: ctas[0]?.id, desde: iniMes(), hasta: finMes(), selE:null, selL:null };
+  const ls = k => `conc_${st.cuenta}_${st.hasta}_${k}`;
+  el.innerHTML = `<h1>Conciliaciones</h1><p class="sub">Banco, posnet y tarjeta de crédito: importá el extracto/resumen y conciliá contra lo registrado.</p>
+    <div class="card" style="margin-bottom:14px"><div class="grid g4" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+      <label class="f">Cuenta<select id="cuenta">${ctas.map(c=>`<option value="${c.id}" ${c.id==st.cuenta?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></label>
+      <label class="f">Desde<input type="date" id="desde" value="${st.desde}"></label><label class="f">Hasta<input type="date" id="hasta" value="${st.hasta}"></label>
+      <label class="f">Saldo final según extracto<input id="sext" inputmode="decimal" style="text-align:right"></label></div>
+      ${isAdmin()?`<div class="row" style="margin-top:12px"><label class="btn">Importar extracto (CSV/Excel)<input type="file" id="file" accept=".csv,.xlsx,.xls,.txt" hidden></label><button class="btn" id="manual">+ Línea manual</button><button class="btn pri" id="auto">Conciliar automáticamente</button><span id="extra"></span></div>`:''}</div>
+    <div class="grid g4" id="res" style="margin-bottom:14px"></div>
+    <div class="grid g2"><div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><h2 style="margin:0" class="grow">Extracto sin conciliar</h2></div><div id="le" class="scroll"></div></div>
+      <div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><h2 style="margin:0" class="grow">Libros sin conciliar</h2></div><div id="ll" class="scroll"></div></div></div>
+    ${isAdmin()?'<div class="row" style="justify-content:center;margin:12px 0"><button class="btn pri" id="link" disabled>Conciliar seleccionados</button></div>':''}
+    <div class="card tight" style="margin-top:14px"><div style="padding:12px 14px;border-bottom:1px solid var(--line)"><h2 style="margin:0">Conciliados en el período</h2></div><div id="lc" class="scroll" style="max-height:40vh"></div></div>`;
+  const cta = () => M.cta[st.cuenta];
+  let ext = [], libros = [], matchedIds = new Set(), saldoLibros = 0;
+  $('#sext',el).value = localStorage.getItem(ls('sext')) || '';
+  const load = async () => {
+    const [e1, e2, e3, e4] = await Promise.all([
+      sb.from('extractos').select('*').eq('cuenta_id', st.cuenta).gte('fecha', st.desde).lte('fecha', st.hasta).order('fecha'),
+      sb.from('movimientos').select('*').or(`cuenta_id.eq.${st.cuenta},cuenta_destino_id.eq.${st.cuenta}`).gte('fecha', addDays(st.desde,-15)).lte('fecha', st.hasta).order('fecha'),
+      sb.from('extractos').select('movimiento_id').eq('cuenta_id', st.cuenta).not('movimiento_id','is',null),
+      sb.rpc('saldos_cuentas', { p_hasta: st.hasta })]);
+    for (const r of [e1,e2,e3,e4]) if (r.error) return fail(r.error);
+    ext = e1.data; libros = e2.data.map(m => ({ ...m, ef: efecto(m, st.cuenta) })); matchedIds = new Set(e3.data.map(x=>x.movimiento_id));
+    saldoLibros = Number(e4.data.find(x=>x.cuenta_id==st.cuenta)?.saldo || 0); draw();
+  };
+  const draw = () => {
+    const pe = ext.filter(e=>!e.movimiento_id), pl = libros.filter(l=>!matchedIds.has(l.id) && l.fecha>=st.desde), conc = ext.filter(e=>e.movimiento_id);
+    const sPE = pe.reduce((a,e)=>a+Number(e.monto),0), sPL = pl.reduce((a,l)=>a+l.ef,0);
+    const sx = $('#sext',el).value!=='' ? parseNum($('#sext',el).value) : null;
+    const calc = r2(saldoLibros + sPE - sPL);
+    $('#res',el).innerHTML = `<div class="card kpi"><small>Saldo según libros al ${fdate(st.hasta)}</small><div class="v num">${money(saldoLibros)}</div></div>
+      <div class="card kpi"><small>+ Extracto no registrado (${pe.length})</small><div class="v num">${money(sPE)}</div></div>
+      <div class="card kpi"><small>− Registrado no en extracto (${pl.length})</small><div class="v num">${money(sPL)}</div></div>
+      <div class="card kpi" style="border-color:${sx===null?'var(--line)':Math.abs(calc-sx)<0.01?'var(--ok)':'var(--danger)'}"><small>Saldo conciliado ${sx!==null?'· diferencia':''}</small><div class="v num">${money(calc)}</div>${sx!==null?`<div class="num ${Math.abs(calc-sx)<0.01?'pos':'neg'}">${Math.abs(calc-sx)<0.01?'✓ Concilia':'Dif. '+money(calc-sx)}</div>`:'<div class="mut" style="font-size:12px">Cargá el saldo del extracto</div>'}</div>`;
+    const it = (id, f, t, d, v, sel, act='') => `<div class="it ${sel?'sel':''}" data-id="${id}" style="grid-template-columns:78px 1fr auto;cursor:pointer"><div class="d">${fdate(f)}</div><div><div class="t" style="font-weight:600">${esc(t)}</div><div class="d">${esc(d)}</div></div><div class="m num ${v<0?'neg':'pos'}">${money(v)}${act}</div></div>`;
+    $('#le',el).innerHTML = `<div class="list">${pe.map(e=>it(e.id, e.fecha, e.descripcion||'', e.referencia||'', Number(e.monto), st.selE==e.id, isAdmin()?`<div><button class="btn sm" data-cm="${e.id}">Crear mov.</button> <button class="btn sm danger" data-de="${e.id}">×</button></div>`:'')).join('') || '<div class="empty">Nada pendiente</div>'}</div>`;
+    $('#ll',el).innerHTML = `<div class="list">${pl.map(l=>it(l.id, l.fecha, l.tipo==='transferencia'?`Transferencia ${M.cta[l.cuenta_id]?.nombre} → ${M.cta[l.cuenta_destino_id]?.nombre}`:M.cat[l.categoria_id]?.nombre, l.descripcion||'', l.ef, st.selL==l.id)).join('') || '<div class="empty">Nada pendiente</div>'}</div>`;
+    $('#lc',el).innerHTML = conc.length ? `<table><tbody>${conc.map(e=>{ const l=libros.find(x=>x.id==e.movimiento_id); return `<tr><td>${fdate(e.fecha)}</td><td>${esc(e.descripcion||'')}</td><td class="mut">↔ ${l?fdate(l.fecha)+' '+esc(l.descripcion||M.cat[l.categoria_id]?.nombre||'Transferencia'):'#'+e.movimiento_id}</td><td class="r num">${money(e.monto)}</td><td>${isAdmin()?`<button class="btn sm" data-un="${e.id}">Desvincular</button>`:''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Sin partidas conciliadas.</div>';
+    if (isAdmin()) {
+      $$('#le .it',el).forEach(d=>d.onclick=e=>{ if(e.target.closest('button'))return; st.selE = st.selE==d.dataset.id?null:d.dataset.id; draw(); });
+      $$('#ll .it',el).forEach(d=>d.onclick=()=>{ st.selL = st.selL==d.dataset.id?null:d.dataset.id; draw(); });
+      $('#link',el).disabled = !(st.selE && st.selL);
+      $$('[data-un]',el).forEach(b=>b.onclick=async()=>{ await sb.from('extractos').update({movimiento_id:null}).eq('id',b.dataset.un); load(); });
+      $$('[data-de]',el).forEach(b=>b.onclick=async()=>{ if(!await confirmar('¿Eliminar esta línea del extracto?'))return; await sb.from('extractos').delete().eq('id',b.dataset.de); load(); });
+      $$('[data-cm]',el).forEach(b=>b.onclick=()=>{ const e = ext.find(x=>x.id==b.dataset.cm);
+        movForm({ tipo: Number(e.monto)>0?'ingreso':'egreso', fecha:e.fecha, unidad_id:cta().unidad_id, cuenta_id:cta().id, monto:Math.abs(Number(e.monto)), descripcion:e.descripcion,
+          categoria_id: catExtracto(e) },
+          async mv => { if (mv?.id) await sb.from('extractos').update({ movimiento_id:mv.id }).eq('id', e.id); load(); }); });
+    }
+  };
+  $('#cuenta',el).onchange = e => { st.cuenta = Number(e.target.value); st.selE = st.selL = null; vConciliacion(el); };
+  ['desde','hasta'].forEach(k => $('#'+k,el).onchange = e => { st[k] = e.target.value; vConciliacion(el); });
+  $('#sext',el).oninput = e => { localStorage.setItem(ls('sext'), e.target.value); draw(); };
+  if (isAdmin()) {
+    $('#link',el).onclick = async () => { const { error } = await sb.from('extractos').update({ movimiento_id:Number(st.selL) }).eq('id', st.selE); if (error) return fail(error); st.selE = st.selL = null; load(); };
+    $('#auto',el).onclick = async () => {
+      const pe = ext.filter(e=>!e.movimiento_id), used = new Set(matchedIds); let n = 0;
+      for (const e of pe) {
+        const cands = libros.filter(l=>!used.has(l.id) && Math.abs(l.ef - Number(e.monto)) < 0.01 && Math.abs((new Date(l.fecha)-new Date(e.fecha))/864e5) <= 5)
+          .sort((a,b)=>Math.abs(new Date(a.fecha)-new Date(e.fecha)) - Math.abs(new Date(b.fecha)-new Date(e.fecha)));
+        if (cands[0]) { used.add(cands[0].id); const { error } = await sb.from('extractos').update({ movimiento_id:cands[0].id }).eq('id', e.id); if (!error) n++; }
+      }
+      toast(`${n} partidas conciliadas automáticamente`); load();
+    };
+    $('#manual',el).onclick = () => { const m = modal('Línea de extracto', `<div class="grid g2"><label class="f">Fecha<input type="date" id="f" value="${hoy()}"></label><label class="f">Importe (+ entra / − sale)<input id="i" inputmode="decimal"></label><label class="f" style="grid-column:1/-1">Descripción<input id="d"></label></div>`, { footer:'<button class="btn pri" id="g">Agregar</button>' });
+      $('#g',m).onclick = async () => { const { error } = await sb.from('extractos').insert({ cuenta_id:st.cuenta, fecha:$('#f',m).value, monto:r2(parseNum($('#i',m).value)), descripcion:$('#d',m).value, lote:'manual' }); if (error) return fail(error); m.close(); load(); }; };
+    $('#file',el).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importarExtracto(f, st.cuenta, load); };
+    const c = cta();
+    if (c?.tipo === 'posnet') { $('#extra',el).innerHTML = '<button class="btn" id="liq">Registrar liquidación posnet</button>'; $('#liq',el).onclick = () => liquidacionPosnet(c, load); }
+    if (c?.tipo === 'tarjeta') { $('#extra',el).innerHTML = '<button class="btn" id="pres">Pagar resumen</button>'; $('#pres',el).onclick = () => movForm({ tipo:'transferencia', unidad_id:c.unidad_id, cuenta_id:S.cuentas.find(x=>x.unidad_id===c.unidad_id&&x.tipo==='banco')?.id, cuenta_destino_id:c.id, descripcion:'Pago resumen tarjeta' }, load); }
+  }
+  await load();
+}
+// Sugiere la categoría según el texto del extracto bancario
+function catExtracto(e){
+  const d = (e.descripcion||'').toUpperCase(), cat = n => S.categorias.find(c=>c.nombre===n)?.id;
+  if (Number(e.monto) > 0) return cat('Otros ingresos');
+  if (/SIRCREB|REC\.? ?IIBB|RET\.? ?I\.?I\.?B\.?B|INGRESOS BRUTOS/.test(d)) return cat('Retenciones SIRCREB (IIBB)');
+  if (/25\.?413|DEB(ITO)?S? Y CRED|IMP(UESTO)?\.? ?(S\/)?(DEB|CRED)|LEY 25/.test(d)) return cat('Impuesto débitos y créditos bancarios');
+  if (/PERC(EPCION)?\.? ?IVA|RET(ENCION)?\.? ?IVA|IVA/.test(d)) return cat('Retenciones y percepciones sufridas');
+  return cat('Comisiones posnet y bancarias');
+}
+function liquidacionPosnet(c, onDone){
+  const f = (id,l) => `<label class="f">${l}<input id="${id}" inputmode="decimal" style="text-align:right" placeholder="0,00"></label>`;
+  const m = modal('Liquidación posnet', `<p class="sub" style="margin:0">Cargá los datos de la liquidación (Payway / Fiserv / Mercado Pago, etc.). Se registran los gastos y retenciones y se transfiere el neto al banco.</p>
+    <div class="grid g2"><label class="f">Fecha de acreditación<input type="date" id="fe" value="${hoy()}"></label><label class="f">Banco donde acredita<select id="bco">${optsCuentas(c.unidad_id,null,['banco'])}</select></label>
+    ${f('bruto','Importe bruto liquidado')}${f('com','Arancel / comisión + IVA')}${f('fin','Costo financiero (cuotas)')}${f('riva','Retención IVA')}${f('rgan','Retención Ganancias')}${f('riibb','Retención IIBB (SIRTAC)')}${f('otros','Otros descuentos')}
+    <label class="f">Neto acreditado<input id="neto" readonly style="text-align:right;font-weight:800"></label><label class="f">Referencia / Nº liquidación<input id="ref"></label></div>`, { footer:'<button class="btn pri" id="g">Registrar</button>' });
+  const ks = ['com','fin','riva','rgan','riibb','otros'];
+  const neto = () => r2(parseNum($('#bruto',m).value) - ks.reduce((a,k)=>a+parseNum($('#'+k,m).value),0));
+  $$('input',m).forEach(i=>i.oninput=()=>$('#neto',m).value = nf.format(neto()));
+  $('#g',m).onclick = async () => {
+    const fecha = $('#fe',m).value, ref = $('#ref',m).value, n = neto(); if (!(parseNum($('#bruto',m).value)>0) || n<0) return toast('Revisá los importes', true);
+    const cat = nom => S.categorias.find(x=>x.nombre===nom)?.id;
+    const base = { fecha, unidad_id:c.unidad_id, cuenta_id:c.id, tipo:'egreso' }, rows = [];
+    const gastos = r2(parseNum($('#com',m).value) + parseNum($('#fin',m).value) + parseNum($('#otros',m).value));
+    if (gastos) rows.push({ ...base, categoria_id:cat('Comisiones posnet y bancarias'), monto:gastos, descripcion:`Liquidación posnet ${ref} - aranceles y costos` });
+    const ret = r2(parseNum($('#riva',m).value) + parseNum($('#rgan',m).value) + parseNum($('#riibb',m).value));
+    if (ret) rows.push({ ...base, categoria_id:cat('Retenciones y percepciones sufridas'), monto:ret, descripcion:`Liquidación posnet ${ref} - ret. IVA ${$('#riva',m).value||0} / Gcias ${$('#rgan',m).value||0} / IIBB ${$('#riibb',m).value||0}` });
+    if (n > 0) rows.push({ fecha, unidad_id:c.unidad_id, tipo:'transferencia', cuenta_id:c.id, cuenta_destino_id:Number($('#bco',m).value), monto:n, descripcion:`Acreditación posnet ${ref}` });
+    const { error } = await sb.from('movimientos').insert(rows); if (error) return fail(error); m.close(); toast('Liquidación registrada'); onDone?.();
+  };
+}
+async function importarExtracto(file, cuentaId, onDone){
+  const X = await XLSX(); const wb = X.read(await file.arrayBuffer(), { cellDates:true, raw:false, dateNF:'yyyy-mm-dd' });
+  const ws = wb.Sheets[wb.SheetNames[0]]; const rows = X.utils.sheet_to_json(ws, { header:1, raw:true, defval:'' });
+  const maxC = Math.max(...rows.slice(0,40).map(r=>r.length));
+  const hdrGuess = Math.max(0, rows.findIndex(r => r.some(v => /fecha/i.test(String(v)))));
+  const colOpts = (sel) => `<option value="">—</option>` + Array.from({length:maxC},(_,i)=>`<option value="${i}" ${sel===i?'selected':''}>Col ${i+1}: ${esc(String(rows[hdrGuess]?.[i]??'').slice(0,24))}</option>`).join('');
+  const find = re => (rows[hdrGuess]||[]).findIndex(v=>re.test(String(v)));
+  const g = { f:find(/fecha/i), d:find(/concepto|descrip|detalle|movimiento/i), i:find(/importe|monto/i), deb:find(/d[eé]bito|egreso|debe/i), cre:find(/cr[eé]dito|ingreso|haber/i) };
+  const m = modal('Importar extracto', `<p class="sub" style="margin:0">Archivo: <b>${esc(file.name)}</b> · ${rows.length} filas. Indicá qué columna es cada dato.</p>
+    <div class="grid g3"><label class="f">Fila de encabezados<input type="number" id="h" value="${hdrGuess+1}" min="1"></label>
+    <label class="f">Fecha<select id="cf">${colOpts(g.f)}</select></label><label class="f">Descripción<select id="cd">${colOpts(g.d)}</select></label>
+    <label class="f">Importe (una sola columna con signo)<select id="ci">${colOpts(g.i>=0&&g.deb<0?g.i:-1)}</select></label>
+    <label class="f">… o Débitos<select id="cdb">${colOpts(g.deb)}</select></label><label class="f">… y Créditos<select id="ccr">${colOpts(g.cre)}</select></label></div>
+    <label class="row" style="gap:8px"><input type="checkbox" id="inv" ${M.cta[cuentaId]?.tipo==='tarjeta'?'checked':''}> Invertir signo (resumen de tarjeta: los consumos son salidas)</label>
+    <div class="scroll" style="max-height:260px"><table id="prev"></table></div>`, { wide:true, footer:'<button class="btn pri" id="g">Importar</button>' });
+  const parseFecha = v => { if (v instanceof Date) return dstr(v); const s = String(v).trim(); let mm;
+    if ((mm = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/))) { const y = mm[3].length===2 ? '20'+mm[3] : mm[3]; return `${y}-${pad(mm[2])}-${pad(mm[1])}`; }
+    if ((mm = s.match(/^(\d{4})-(\d{2})-(\d{2})/))) return mm[0]; if (/^\d{5}$/.test(s)) { const d = new Date(Date.UTC(1899,11,30) + Number(s)*864e5); return d.toISOString().slice(0,10); } return null; };
+  const parse = () => { const h = Number($('#h',m).value)-1, cf=$('#cf',m).value, cd=$('#cd',m).value, ci=$('#ci',m).value, cdb=$('#cdb',m).value, ccr=$('#ccr',m).value, inv=$('#inv',m).checked?-1:1;
+    return rows.slice(h+1).map(r => { const fecha = cf!==''?parseFecha(r[cf]):null; let monto = ci!=='' ? parseNum(r[ci]) : (parseNum(r[ccr]) - Math.abs(parseNum(r[cdb])));
+      return { fecha, descripcion: cd!==''?String(r[cd]).trim():'', monto: r2(monto*inv) }; }).filter(x=>x.fecha && x.monto); };
+  const prev = () => { const p = parse(); $('#prev',m).innerHTML = `<thead><tr><th>Fecha</th><th>Descripción</th><th class="r">Importe</th></tr></thead><tbody>${p.slice(0,30).map(x=>`<tr><td>${fdate(x.fecha)}</td><td>${esc(x.descripcion)}</td><td class="r num ${x.monto<0?'neg':'pos'}">${money(x.monto)}</td></tr>`).join('')}${p.length>30?`<tr><td colspan="3" class="mut">… y ${p.length-30} más (total ${p.length})</td></tr>`:''}</tbody>`; };
+  $$('select,input',m).forEach(x=>x.onchange=prev); prev();
+  $('#g',m).onclick = async () => { const p = parse(); if (!p.length) return toast('No se reconocieron filas: revisá las columnas', true);
+    const fechas = p.map(x=>x.fecha).sort(); const { data:ex } = await sb.from('extractos').select('fecha,monto,descripcion').eq('cuenta_id',cuentaId).gte('fecha',fechas[0]).lte('fecha',fechas.at(-1));
+    const key = x => `${x.fecha}|${r2(x.monto)}|${(x.descripcion||'').slice(0,40)}`; const exist = new Set((ex||[]).map(key));
+    const nuevos = p.filter(x=>!exist.has(key(x))).map(x=>({ ...x, cuenta_id:cuentaId, lote:`${file.name} ${new Date().toISOString().slice(0,16)}` }));
+    if (nuevos.length) { const { error } = await sb.from('extractos').insert(nuevos); if (error) return fail(error); }
+    m.close(); toast(`${nuevos.length} líneas importadas${p.length-nuevos.length?` (${p.length-nuevos.length} duplicadas omitidas)`:''}`); onDone?.(); };
+}
+
+/* ====================== RESULTADOS ====================== */
+// EERR por lo DEVENGADO:
+//  · Ingresos: comprobantes de venta emitidos (neto de IVA en la Sociedad; total en monotributo), NC restan.
+//    + ingresos sin comprobante (B y otros) por lo percibido.
+//  · Egresos: facturas de compra por su fecha (neto + exento + otros tributos si es A de la Sociedad; total si no hay IVA computable).
+//    + egresos sin proveedor (sueldos, impuestos, gastos directos) por lo pagado.
+//  · Los cobros de facturas y los pagos a proveedores no son resultado: cancelan saldos.
+function calcDevengado(movs, cbtes){
+  const R = {}; for (const u of S.unidades) R[u.id] = { cats:{}, ingresos:0, egresos:0, noResultado:{} };
+  const add = (u, catId, v, tipoCat) => { const cat = M.cat[catId]; if (!cat) return; const r = R[u];
+    if (!cat.resultado) { r.noResultado[catId] = (r.noResultado[catId]||0) + v; return; }
+    r.cats[catId] = (r.cats[catId]||0) + v; if (cat.tipo === 'ingreso') r.ingresos += v; else r.egresos += -v; };
+  for (const c of cbtes) {
+    const sg = ES_NC(c.tipo_cbte) ? -1 : 1;
+    if (c.clase === 'venta') {
+      if (c.estado !== 'emitido') continue;
+      for (const it of c.items || []) add(c.unidad_id, it.categoria_id, sg * Number(c.unidad_id==='SOC' ? it.neto : it.subtotal), 'ingreso');
+    } else {
+      const catId = c.items?.[0]?.categoria_id || S.categorias.find(x=>x.nombre==='Otros gastos')?.id;
+      const computable = c.unidad_id === 'SOC' && LETRA[c.tipo_cbte] === 'A';
+      const costo = computable ? netoGravado(c) + Number(c.exento||0) + Number(c.no_gravado||0) + Number(c.otros_trib||0)
+                               : Number(c.total) - Number(c.unidad_id==='SOC' ? c.perc_iibb||0 : 0);
+      add(c.unidad_id, catId, -sg * costo, 'egreso');
+    }
+  }
+  for (const m of movs) {
+    if (m.tipo === 'transferencia' || m.comprobante_id) continue;
+    if (m.tipo === 'egreso' && m.proveedor_id) continue;              // pago a proveedor: cancela la cuenta corriente
+    add(m.unidad_id, m.categoria_id, (m.tipo==='ingreso'?1:-1) * Number(m.monto));
+  }
+  for (const u in R) R[u].resultado = R[u].ingresos - R[u].egresos;
+  return R;
+}
+// Saldos a una fecha: proveedores (facturas − pagos, con antigüedad) y facturas de venta a cobrar
+async function saldosAFecha(hasta){
+  const [{ data:compras, error:e1 }, { data:pagos, error:e2 }, { data:ventas, error:e3 }, { data:cobros, error:e4 }] = await Promise.all([
+    sb.from('comprobantes').select('*').eq('clase','compra').lte('fecha', hasta).neq('estado','anulado').order('fecha'),
+    sb.from('movimientos').select('proveedor_id,monto,fecha').eq('tipo','egreso').not('proveedor_id','is',null).lte('fecha', hasta),
+    sb.from('comprobantes').select('*').eq('clase','venta').eq('estado','emitido').lte('fecha', hasta).order('fecha'),
+    sb.from('movimientos').select('comprobante_id,monto,tipo').not('comprobante_id','is',null).lte('fecha', hasta)]);
+  for (const e of [e1,e2,e3,e4]) if (e) throw e;
+  // proveedores: imputación FIFO de los pagos a las facturas más antiguas
+  const prov = {};
+  for (const c of compras) { const p = prov[c.proveedor_id] ||= { facturas:[], pagado:0, nc:0 }; if (ES_NC(c.tipo_cbte)) p.nc += Number(c.total); else p.facturas.push(c); }
+  for (const m of pagos) (prov[m.proveedor_id] ||= { facturas:[], pagado:0, nc:0 }).pagado += Number(m.monto);
+  const provRows = []; const pendFact = [];
+  for (const [pid, p] of Object.entries(prov)) {
+    let disp = p.pagado + p.nc; const fact = p.facturas.reduce((a,c)=>a+Number(c.total),0);
+    for (const c of p.facturas) { const imp = Math.min(disp, Number(c.total)); disp -= imp; const pend = r2(Number(c.total) - imp);
+      if (pend > 0.009) pendFact.push({ proveedor_id:Number(pid), c, pend, dias: Math.round((new Date(hasta) - new Date(c.vto || c.fecha))/864e5) }); }
+    const saldo = r2(fact - p.pagado - p.nc); if (Math.abs(saldo) > 0.009) provRows.push({ proveedor_id:Number(pid), saldo, sinFactura: fact === 0 && p.pagado > 0 });
+  }
+  // ventas a cobrar
+  const cob = {}; for (const m of cobros) if (m.tipo === 'ingreso') cob[m.comprobante_id] = (cob[m.comprobante_id]||0) + Number(m.monto);
+  const ncPor = {}; for (const c of ventas) if (ES_NC(c.tipo_cbte) && c.cbte_asoc_id) ncPor[c.cbte_asoc_id] = (ncPor[c.cbte_asoc_id]||0) + Number(c.total);
+  const aCobrar = ventas.filter(c=>!ES_NC(c.tipo_cbte)).map(c=>({ c, pend: r2(Number(c.total) - (cob[c.id]||0) - (ncPor[c.id]||0)) })).filter(x=>x.pend > 0.009);
+  return { provRows: provRows.sort((a,b)=>b.saldo-a.saldo), pendFact, aCobrar };
+}
+async function vResultados(el){
+  const st = vResultados.st ||= { desde: iniMes(), hasta: finMes(), base:'dev' };
+  el.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:12px"><h1>Resultados</h1><button class="btn" id="xls">Exportar Excel</button></div>
+    <div class="card" style="margin-bottom:14px"><div class="row"><label class="f">Desde<input type="date" id="desde" value="${st.desde}"></label><label class="f">Hasta<input type="date" id="hasta" value="${st.hasta}"></label>
+      <div class="seg">${[['mes','Este mes'],['ant','Mes anterior'],['anio','Año'],['ej','Ejercicio (31/12)'],['12m','12 meses']].map(([k,t])=>`<button data-p="${k}">${t}</button>`).join('')}</div>
+      <span class="grow"></span><div class="seg" id="base"><button data-b="dev" class="${st.base==='dev'?'on':''}">Devengado (EERR)</button><button data-b="caja" class="${st.base==='caja'?'on':''}">Percibido (caja)</button></div></div></div><div id="out"><div class="empty">Calculando…</div></div>`;
+  $$('[data-p]',el).forEach(b=>b.onclick=()=>{ const h=hoy(); if(b.dataset.p==='mes'){st.desde=iniMes();st.hasta=finMes();} if(b.dataset.p==='ant'){const d=addDays(iniMes(),-1);st.desde=iniMes(d);st.hasta=d;} if(b.dataset.p==='anio'){st.desde=h.slice(0,4)+'-01-01';st.hasta=h.slice(0,4)+'-12-31';} if(b.dataset.p==='ej'){const y=h.slice(0,4); st.desde=`${y}-01-01`; st.hasta=`${y}-12-31`;} if(b.dataset.p==='12m'){st.desde=iniMes(addDays(h,-334));st.hasta=finMes();} vResultados(el); });
+  $$('[data-b]',el).forEach(b=>b.onclick=()=>{ st.base=b.dataset.b; vResultados(el); });
+  ['desde','hasta'].forEach(k=>$('#'+k,el).onchange=e=>{st[k]=e.target.value; vResultados(el);});
+  const [{ data:movs, error }, { data:cbtes, error:e2 }, sal] = await Promise.all([
+    sb.from('movimientos').select('*').gte('fecha', st.desde).lte('fecha', st.hasta).limit(20000),
+    sb.from('comprobantes').select('*').gte('fecha', st.desde).lte('fecha', st.hasta).in('estado',['emitido','registrado']),
+    saldosAFecha(st.hasta)]);
+  if (error) throw error; if (e2) throw e2;
+  const dev = st.base === 'dev';
+  const R = dev ? calcDevengado(movs, cbtes) : calcResultados(movs); const U = S.unidades.map(u=>u.id);
+  const catsUsadas = tipo => S.categorias.filter(c=>c.tipo===tipo && c.resultado && U.some(u=>R[u].cats[c.id]));
+  const cell = v => `<td class="r num ${v<0?'neg':''}">${Math.abs(v)>0.004?money(v):'<span class="mut">–</span>'}</td>`;
+  const row = (nom, get, cls='') => { const vs = U.map(get); return `<tr class="${cls}"><td>${nom}</td>${vs.map(cell).join('')}${cell(vs.reduce((a,b)=>a+b,0))}</tr>`; };
+  const soc = (cbtes||[]).filter(c=>c.unidad_id==='SOC'); const sg = c => ES_NC(c.tipo_cbte)?-1:1;
+  const debito = r2(soc.filter(c=>c.clase==='venta').reduce((a,c)=>a+sg(c)*ivaDe(c),0));
+  const socCompras = soc.filter(c=>c.clase==='compra');
+  const credito = r2(socCompras.filter(c=>LETRA[c.tipo_cbte]==='A').reduce((a,c)=>a+sg(c)*ivaDe(c),0));
+  const percIva = r2(socCompras.reduce((a,c)=>a+sg(c)*Number(c.perc_iva),0)), percIibb = r2(socCompras.reduce((a,c)=>a+sg(c)*Number(c.perc_iibb),0));
+  const netoSoc = dev ? R.SOC.resultado : r2(R.SOC.resultado - debito + credito + percIva + percIibb);
+  const retiros = U.reduce((a,u)=>a+Object.entries(R[u].noResultado).filter(([id])=>M.cat[id]?.nombre==='Retiro de socios').reduce((x,[,v])=>x+v,0),0);
+  const ventasMT = id => r2((cbtes||[]).filter(c=>c.unidad_id===id&&c.clase==='venta'&&c.estado==='emitido').reduce((a,c)=>a+sg(c)*Number(c.total),0));
+  const totProv = sal.provRows.reduce((a,p)=>a+p.saldo,0), totCob = sal.aCobrar.reduce((a,x)=>a+x.pend,0);
+  const pagosSinFact = sal.provRows.filter(p=>p.sinFactura);
+  $('#out',el).innerHTML = `
+    ${dev && pagosSinFact.length ? `<div class="card" style="border-color:var(--warn);margin-bottom:14px"><b style="color:var(--warn)">⚠ Pagos a proveedores sin factura cargada</b><div class="mut" style="font-size:13px">En el devengado el gasto se toma de la factura: ${pagosSinFact.map(p=>esc(M.prov[p.proveedor_id]?.nombre)).join(', ')}. Cargá las facturas o quitá el proveedor del pago si es un gasto directo.</div></div>`:''}
+    <div class="card tight scroll" style="max-height:none;margin-bottom:14px"><table>
+    <thead><tr><th>${dev?'Estado de resultados · devengado':'Cobrado y pagado · percibido'}</th>${U.map(u=>`<th class="r"><span class="dot" style="--c:${uColor(u)}"></span> ${esc(M.u[u].nombre.split(' (')[0])}</th>`).join('')}<th class="r">Consolidado</th></tr></thead><tbody>
+    <tr class="sec"><td colspan="${U.length+2}">Ingresos${dev?' (Sociedad: neto de IVA)':''}</td></tr>
+    ${catsUsadas('ingreso').map(c=>row(esc(c.nombre), u=>R[u].cats[c.id]||0)).join('')}
+    ${row('Total ingresos', u=>R[u].ingresos, 'tot')}
+    <tr class="sec"><td colspan="${U.length+2}">Egresos${dev?' (Sociedad: neto de IVA computable)':''}</td></tr>
+    ${catsUsadas('egreso').map(c=>row(esc(c.nombre), u=>-(R[u].cats[c.id]||0))).join('')}
+    ${row('Total egresos', u=>R[u].egresos, 'tot')}
+    ${row('<b>Resultado</b>', u=>R[u].resultado, 'tot')}
+    <tr class="sec"><td colspan="${U.length+2}">Movimientos que no son resultado</td></tr>
+    ${S.categorias.filter(c=>!c.resultado && U.some(u=>R[u].noResultado[c.id])).map(c=>row(esc(c.nombre), u=>R[u].noResultado[c.id]||0)).join('') || `<tr><td colspan="${U.length+2}" class="mut">—</td></tr>`}
+    </tbody></table></div>
+    <div class="grid g3" style="margin-bottom:14px">
+      <div class="card"><h2>Sociedad · IVA del período</h2>
+        ${[['Débito fiscal (ventas)',debito],['Crédito fiscal (compras A)',credito],['Percepciones IVA',percIva],['Percepciones IIBB',percIibb]].map(([k,v])=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span class="mut">${k}</span><span class="num">${money(v)}</span></div>`).join('')}
+        <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Saldo técnico IVA</b><b class="num ${debito-credito>0?'neg':'pos'}">${money(debito-credito)}</b></div>
+        ${dev?'':`<div class="row" style="justify-content:space-between;margin-top:8px"><span class="mut">Resultado neto de IVA (estimado)</span><b class="num">${money(netoSoc)}</b></div>`}</div>
+      <div class="card"><h2>Distribución Sociedad (50% c/u)</h2>
+        ${['Diego','Mariela'].map(n=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span>${n}</span><b class="num">${money(netoSoc/2)}</b></div>`).join('')}
+        <div class="row" style="justify-content:space-between;padding:4px 0;margin-top:8px;border-top:1px solid var(--line)"><span class="mut">Retiros de socios del período</span><span class="num">${money(-retiros)}</span></div>
+        <p class="mut" style="font-size:12px;margin:6px 0 0">${dev?'Sobre el resultado devengado.':'Sobre el resultado percibido neto de IVA.'}</p></div>
+      <div class="card"><h2>Monotributo · facturado en el período</h2>
+        ${['DIEGO','MARIELA'].map(id=>`<div class="row" style="justify-content:space-between;padding:4px 0">${uTag(id)}<b class="num">${money(ventasMT(id))}</b></div>`).join('')}
+        <p class="mut" style="font-size:12px">El control contra el tope (12 meses móviles) está en Inicio.</p></div></div>
+    <h2>Saldos al ${fdate(st.hasta)}</h2>
+    <div class="grid g2">
+      <div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><b class="grow">Proveedores pendientes de pago</b><b class="num">${money(totProv)}</b></div>
+        <div class="scroll" style="max-height:50vh"><table><thead><tr><th>Proveedor</th><th>Comprobante</th><th class="r">Días</th><th class="r">Pendiente</th></tr></thead><tbody>
+        ${sal.pendFact.sort((a,b)=>b.dias-a.dias).map(x=>`<tr><td>${esc(M.prov[x.proveedor_id]?.nombre)}</td><td>${ABREV[x.c.tipo_cbte]||''} ${nroCbte(x.c)}<div class="mut" style="font-size:12px">${fdate(x.c.fecha)}${x.c.vto?' · vto '+fdate(x.c.vto):''}</div></td><td class="r num ${x.dias>30?'neg':''}">${x.dias}</td><td class="r num">${money(x.pend)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Sin facturas pendientes</td></tr>'}
+        ${sal.provRows.filter(p=>p.saldo<0).map(p=>`<tr><td>${esc(M.prov[p.proveedor_id]?.nombre)}</td><td class="mut">Saldo a favor / anticipo</td><td></td><td class="r num pos">${money(p.saldo)}</td></tr>`).join('')}
+        </tbody></table></div></div>
+      <div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><b class="grow">Facturas de venta a cobrar</b><b class="num">${money(totCob)}</b></div>
+        <div class="scroll" style="max-height:50vh"><table><thead><tr><th>Cliente</th><th>Comprobante</th><th class="hm">Unidad</th><th class="r">Pendiente</th></tr></thead><tbody>
+        ${sal.aCobrar.map(x=>`<tr><td>${esc(M.cli[x.c.cliente_id]?.nombre)}</td><td>${ABREV[x.c.tipo_cbte]} ${nroCbte(x.c)}<div class="mut" style="font-size:12px">${fdate(x.c.fecha)}</div></td><td class="hm">${uTag(x.c.unidad_id)}</td><td class="r num">${money(x.pend)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nada pendiente de cobro</td></tr>'}
+        </tbody></table></div></div></div>
+    <p class="mut" style="font-size:12px;margin-top:12px">Devengado: ventas por factura emitida y compras por factura recibida (fecha del comprobante); gastos sin factura de proveedor (sueldos, impuestos, B) por lo pagado. Percibido: lo efectivamente cobrado y pagado, que es lo que sirve para rendir la caja.</p>`;
+  $('#xls',el).onclick = () => {
+    const filas = [];
+    const push = (nom, get) => { const o = { Concepto:nom }; U.forEach(u=>o[M.u[u].nombre]=r2(get(u))); o.Consolidado = r2(U.reduce((a,u)=>a+get(u),0)); filas.push(o); };
+    catsUsadas('ingreso').forEach(c=>push(c.nombre, u=>R[u].cats[c.id]||0)); push('TOTAL INGRESOS', u=>R[u].ingresos);
+    catsUsadas('egreso').forEach(c=>push(c.nombre, u=>-(R[u].cats[c.id]||0))); push('TOTAL EGRESOS', u=>R[u].egresos); push('RESULTADO', u=>R[u].resultado);
+    exportXLSX(`resultados_${dev?'devengado':'percibido'}_${st.desde}_${st.hasta}.xlsx`, { [dev?'EERR devengado':'Percibido']: filas,
+      'Proveedores pendientes': sal.pendFact.map(x=>({ Proveedor:M.prov[x.proveedor_id]?.nombre, CUIT:M.prov[x.proveedor_id]?.cuit||'', Comprobante:`${ABREV[x.c.tipo_cbte]||''} ${nroCbte(x.c)}`, Fecha:x.c.fecha, Vto:x.c.vto||'', Días:x.dias, Pendiente:x.pend })),
+      'Ventas a cobrar': sal.aCobrar.map(x=>({ Cliente:M.cli[x.c.cliente_id]?.nombre, Comprobante:`${ABREV[x.c.tipo_cbte]} ${nroCbte(x.c)}`, Fecha:x.c.fecha, Unidad:M.u[x.c.unidad_id]?.nombre, Pendiente:x.pend })),
+      Movimientos: movs.map(r=>({ Fecha:r.fecha, Unidad:M.u[r.unidad_id]?.nombre, Tipo:r.tipo, Categoría:M.cat[r.categoria_id]?.nombre||'', Cuenta:M.cta[r.cuenta_id]?.nombre, Destino:M.cta[r.cuenta_destino_id]?.nombre||'', Proveedor:M.prov[r.proveedor_id]?.nombre||'', Descripción:r.descripcion||'', Importe:r.tipo==='egreso'?-Number(r.monto):Number(r.monto) })),
+      'IVA Sociedad': [{ 'Débito fiscal':debito, 'Crédito fiscal':credito, 'Perc. IVA':percIva, 'Perc. IIBB':percIibb, 'Saldo técnico':r2(debito-credito) }] });
+  };
+}
+
+/* ====================== CONFIGURACIÓN ====================== */
+async function vConfig(el){
+  const st = vConfig.st ||= { tab:'unidades' };
+  const tabs = [['unidades','Unidades / ARCA'],['productos','Productos y servicios'],['cuentas','Cuentas'],['categorias','Categorías'],['clientes','Clientes'],['usuarios','Usuarios'],['general','Logo y datos'],['auditoria','Auditoría']];
+  el.innerHTML = `<h1>Configuración</h1><div class="tabs">${tabs.map(([k,t])=>`<button data-t="${k}" class="${st.tab===k?'on':''}">${t}</button>`).join('')}</div><div id="c"></div>`;
+  $$('.tabs button',el).forEach(b=>b.onclick=()=>{ st.tab=b.dataset.t; vConfig(el); });
+  const c = $('#c',el);
+  if (st.tab === 'unidades') {
+    c.innerHTML = `<div class="card" style="margin-bottom:14px"><div class="row"><b class="grow">Conexión con ARCA</b><button class="btn" id="dh">Probar homologación</button><button class="btn" id="dp">Probar producción</button></div><div id="dres" class="mut" style="margin-top:6px;font-size:13px"></div></div>
+      <div class="grid g2">${S.unidades.map(u=>`<div class="card" data-u="${u.id}"><div class="row" style="margin-bottom:10px">${uTag(u.id)}<span class="grow"></span>${u.id!=='B'?`<button class="btn sm" data-ult="${u.id}">Último comprobante</button>`:''}</div><div class="grid g2">
+        <label class="f">Nombre interno<input data-k="nombre" value="${esc(u.nombre)}"></label>
+        ${u.id==='B'?'':`<label class="f">Razón social / Nombre<input data-k="razon_social" value="${esc(u.razon_social||'')}"></label>
+        <label class="f">CUIT<input data-k="cuit" inputmode="numeric" value="${esc(u.cuit||'')}"></label><label class="f">Punto de venta (Web Services)<input data-k="pto_vta" inputmode="numeric" value="${u.pto_vta||''}"></label>
+        <label class="f" style="grid-column:1/-1">Domicilio comercial<input data-k="domicilio" value="${esc(u.domicilio||'')}"></label>
+        <label class="f">Ingresos Brutos<input data-k="iibb" value="${esc(u.iibb||'')}"></label><label class="f">Inicio de actividades<input type="date" data-k="inicio_act" value="${u.inicio_act||''}"></label>
+        <label class="f">Ambiente ARCA<select data-k="arca_ambiente"><option value="homo" ${u.arca_ambiente!=='prod'?'selected':''}>Homologación (pruebas)</option><option value="prod" ${u.arca_ambiente==='prod'?'selected':''}>Producción</option></select></label>
+        ${u.condicion_iva==='MT'?`<label class="f">Categoría monotributo<input data-k="categoria_mt" value="${esc(u.categoria_mt||'')}"></label><label class="f">Tope anual de facturación<input data-k="tope_anual" inputmode="decimal" value="${u.tope_anual||''}"></label>`:''}`}
+      </div><button class="btn pri sm" data-g="${u.id}" style="margin-top:10px">Guardar</button></div>`).join('')}</div>`;
+    const dummy = async amb => { $('#dres',c).textContent = 'Consultando…'; try { const r = await invokeArca({ action:'dummy', ambiente:amb }); $('#dres',c).textContent = r.ok ? `${amb}: WSFE App ${r.app} · DB ${r.db} · Auth ${r.auth} · WSAA ${r.wsaa||''}` : r.error; } catch(e){ $('#dres',c).textContent = e.message; } };
+    $('#dh',c).onclick = () => dummy('homo'); $('#dp',c).onclick = () => dummy('prod');
+    $$('[data-ult]',c).forEach(b=>b.onclick=async()=>{ const u=M.u[b.dataset.ult]; const tp = u.condicion_iva==='RI' ? [1,6] : [11]; b.disabled=true;
+      try { const out=[]; for (const t of tp) { const r = await invokeArca({ action:'ultimo', unidad_id:u.id, tipo_cbte:t }); out.push(r.ok?`${ABREV[t]}: último Nº ${r.ultimo}`:`${ABREV[t]}: ${r.error}`); } toast(`${u.nombre} → ${out.join(' · ')}`); } catch(e){ fail(e); } b.disabled=false; });
+    $$('[data-g]',c).forEach(b=>b.onclick=async()=>{ const card=b.closest('[data-u]'); const row={}; $$('[data-k]',card).forEach(i=>{ let v=i.value.trim(); if(['pto_vta'].includes(i.dataset.k)) v=Number(v)||null; else if(i.dataset.k==='tope_anual') v=parseNum(v)||null; else if(i.dataset.k==='cuit') v=v.replace(/\D/g,'')||null; else v=v||null; row[i.dataset.k]=v; });
+      if (row.arca_ambiente==='prod' && M.u[card.dataset.u].arca_ambiente!=='prod' && !(await confirmar('Al pasar a PRODUCCIÓN los comprobantes tendrán validez fiscal. ¿Confirmás?'))) return;
+      const { error } = await sb.from('unidades').update(row).eq('id', card.dataset.u); if (error) return fail(error); await loadMaestros(); toast('Guardado'); });
+  }
+  if (st.tab === 'productos') {
+    const catsIng = S.categorias.filter(x=>x.tipo==='ingreso'&&x.resultado);
+    const optC = sel => catsIng.map(k=>`<option value="${k.id}" ${k.id==sel?'selected':''}>${esc(k.nombre)}</option>`).join('');
+    c.innerHTML = `<div class="card" style="margin-bottom:12px;font-size:14px">Cada producto o servicio tiene su <b>alícuota de IVA</b> (21%, 10,5%, 27%, 5%, 2,5%, 0% o exento) y un precio sugerido con IVA incluido. Al facturar se busca por nombre y completa categoría, alícuota y precio. Si un producto no está cargado, se usa la alícuota de su categoría.</div>
+      <div class="row" style="margin-bottom:10px"><input id="q" placeholder="Buscar…" style="max-width:280px"><span class="grow"></span><label class="btn">Importar desde Excel<input type="file" id="imp" accept=".xlsx,.xls,.csv" hidden></label><button class="btn" id="xls">Exportar</button></div>
+      <div class="card tight scroll"><table><thead><tr><th>Nombre</th><th>Código</th><th>Categoría</th><th>IVA</th><th class="r">Precio final</th><th>Activo</th><th></th></tr></thead><tbody id="tb"></tbody>
+      <tfoot><tr><td><input id="nn" placeholder="Nuevo producto o servicio"></td><td><input id="nc" style="width:90px"></td><td><select id="nk">${optC(catsIng[0]?.id)}</select></td><td><select id="na">${optsAlic(21)}</select></td><td><input id="np" inputmode="decimal" style="text-align:right;width:110px"></td><td></td><td><button class="btn sm pri" id="add">Agregar</button></td></tr></tfoot></table></div>
+      <p class="mut" style="font-size:13px">Para importar: un Excel con columnas <b>Nombre</b>, <b>Código</b>, <b>Categoría</b>, <b>IVA</b> (21 / 10,5 / 0 / Exento) y <b>Precio</b>.</p>`;
+    const draw = (q='') => { $('#tb',c).innerHTML = S.productos.filter(p=>!q||(p.nombre+' '+(p.codigo||'')).toLowerCase().includes(q.toLowerCase())).map(p=>`<tr data-id="${p.id}">
+      <td><input data-k="nombre" value="${esc(p.nombre)}"></td><td><input data-k="codigo" value="${esc(p.codigo||'')}" style="width:90px"></td><td><select data-k="categoria_id">${optC(p.categoria_id)}</select></td>
+      <td><select data-k="alicuota">${optsAlic(alicDe(p.alicuota))}</select></td><td><input data-k="precio" inputmode="decimal" value="${p.precio?nf.format(p.precio):''}" style="text-align:right;width:110px"></td>
+      <td><input type="checkbox" data-k="activo" ${p.activo?'checked':''}></td><td><button class="btn sm" data-g>Guardar</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Sin productos cargados todavía.</td></tr>';
+      $$('[data-g]',c).forEach(b=>b.onclick=async()=>{ const tr=b.closest('tr'); const a=$('[data-k=alicuota]',tr).value;
+        const { error } = await sb.from('productos').update({ nombre:$('[data-k=nombre]',tr).value.trim(), codigo:$('[data-k=codigo]',tr).value||null, categoria_id:Number($('[data-k=categoria_id]',tr).value), alicuota:a==='EX'?null:Number(a), precio:parseNum($('[data-k=precio]',tr).value)||null, activo:$('[data-k=activo]',tr).checked }).eq('id',tr.dataset.id);
+        if (error) return fail(error); await loadMaestros(); toast('Guardado'); }); };
+    $('#q',c).oninput = e => draw(e.target.value);
+    $('#na',c).onchange = null; $('#nk',c).onchange = e => { $('#na',c).innerHTML = optsAlic(catAlic(Number(e.target.value))); };
+    $('#add',c).onclick = async () => { const n=$('#nn',c).value.trim(); if(!n) return; const a=$('#na',c).value;
+      const { error } = await sb.from('productos').insert({ nombre:n, codigo:$('#nc',c).value||null, categoria_id:Number($('#nk',c).value), alicuota:a==='EX'?null:Number(a), precio:parseNum($('#np',c).value)||null }); if(error) return fail(error); await loadMaestros(); vConfig(el); };
+    $('#xls',c).onclick = () => exportXLSX('productos.xlsx', { Productos: S.productos.map(p=>({ Nombre:p.nombre, Código:p.codigo||'', Categoría:M.cat[p.categoria_id]?.nombre||'', IVA:alicTxt(alicDe(p.alicuota)), Precio:p.precio||'', Activo:p.activo?'Sí':'No' })) });
+    $('#imp',c).onchange = async e => { const f=e.target.files[0]; e.target.value=''; if(!f) return;
+      try { const X = await XLSX(); const wb = X.read(await f.arrayBuffer()); const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval:'' });
+        const g = (r, re) => { const k = Object.keys(r).find(k=>re.test(k)); return k ? r[k] : ''; };
+        const nuevos = rows.map(r=>{ const nom=String(g(r,/^nombre|producto|descrip/i)).trim(); if(!nom) return null; const ivaTxt=String(g(r,/iva|al[ií]cuota/i)).trim().toLowerCase();
+          const cat = catsIng.find(k=>k.nombre.toLowerCase()===String(g(r,/categor/i)).trim().toLowerCase()) || catsIng.find(k=>k.nombre==='Medicamentos') || catsIng[0];
+          const alic = /ex/.test(ivaTxt) ? null : ivaTxt==='' ? cat.alicuota : parseNum(ivaTxt.replace('%',''));
+          return { nombre:nom, codigo:String(g(r,/c[oó]d/i)).trim()||null, categoria_id:cat.id, alicuota:alic, precio:parseNum(g(r,/precio/i))||null }; }).filter(Boolean)
+          .filter(p=>!S.productos.some(x=>x.nombre.toLowerCase()===p.nombre.toLowerCase()));
+        if (!nuevos.length) return toast('No hay productos nuevos para importar', true);
+        const { error } = await sb.from('productos').insert(nuevos); if (error) throw error; await loadMaestros(); toast(`${nuevos.length} productos importados`); vConfig(el);
+      } catch(err){ fail(err); } };
+    draw();
+  }
+  if (st.tab === 'cuentas') {
+    c.innerHTML = `<div class="card tight"><table><thead><tr><th>Nombre</th><th>Tipo</th><th>Unidad</th><th>Activa</th><th></th></tr></thead><tbody>${S.cuentas.map(x=>`<tr data-id="${x.id}"><td><input data-k="nombre" value="${esc(x.nombre)}"></td><td>${TIPO_CTA[x.tipo]}</td><td>${uTag(x.unidad_id)}</td><td><input type="checkbox" data-k="activa" ${x.activa?'checked':''}></td><td><button class="btn sm" data-g>Guardar</button></td></tr>`).join('')}
+      <tr><td><input id="nn" placeholder="Nueva cuenta (ej. Banco Galicia Veterinaria)"></td><td><select id="nt">${Object.entries(TIPO_CTA).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></td><td><select id="nu">${optsUnidades('SOC')}</select></td><td></td><td><button class="btn sm pri" id="add">Agregar</button></td></tr></tbody></table></div>`;
+    $$('[data-g]',c).forEach(b=>b.onclick=async()=>{ const tr=b.closest('tr'); const { error } = await sb.from('cuentas').update({ nombre:$('[data-k=nombre]',tr).value, activa:$('[data-k=activa]',tr).checked }).eq('id',tr.dataset.id); if(error) return fail(error); await loadMaestros(); toast('Guardado'); });
+    $('#add',c).onclick = async () => { if(!$('#nn',c).value.trim()) return; const { error } = await sb.from('cuentas').insert({ nombre:$('#nn',c).value.trim(), tipo:$('#nt',c).value, unidad_id:$('#nu',c).value }); if(error) return fail(error); await loadMaestros(); vConfig(el); };
+  }
+  if (st.tab === 'categorias') {
+    c.innerHTML = `<div class="card tight scroll"><table><thead><tr><th>Nombre</th><th>Tipo</th><th>Es resultado</th><th>IVA ventas</th><th>Servicio</th><th>Activa</th><th></th></tr></thead><tbody>${S.categorias.map(x=>`<tr data-id="${x.id}"><td><input data-k="nombre" value="${esc(x.nombre)}"></td><td>${x.tipo}</td><td><input type="checkbox" data-k="resultado" ${x.resultado?'checked':''}></td>
+      <td><select data-k="alicuota">${optsAlic(alicDe(x.alicuota))}</select></td><td><input type="checkbox" data-k="es_servicio" ${x.es_servicio?'checked':''}></td><td><input type="checkbox" data-k="activa" ${x.activa?'checked':''}></td><td><button class="btn sm" data-g>Guardar</button></td></tr>`).join('')}
+      <tr><td><input id="nn" placeholder="Nueva categoría"></td><td><select id="nt"><option>ingreso</option><option>egreso</option></select></td><td><input type="checkbox" id="nr" checked></td><td><select id="na">${optsAlic(21)}</select></td><td><input type="checkbox" id="ns"></td><td></td><td><button class="btn sm pri" id="add">Agregar</button></td></tr></tbody></table></div>
+      <p class="mut" style="font-size:13px">"Es resultado": si se destilda (ej. retiros, pago de IVA, retenciones) el movimiento no suma al resultado. "Servicio": define el concepto de la factura (productos / servicios / ambos).</p>`;
+    $$('[data-g]',c).forEach(b=>b.onclick=async()=>{ const tr=b.closest('tr'); const { error } = await sb.from('categorias').update({ nombre:$('[data-k=nombre]',tr).value, resultado:$('[data-k=resultado]',tr).checked, alicuota:alicVal($('[data-k=alicuota]',tr).value)==='EX'?null:Number($('[data-k=alicuota]',tr).value), es_servicio:$('[data-k=es_servicio]',tr).checked, activa:$('[data-k=activa]',tr).checked }).eq('id',tr.dataset.id); if(error) return fail(error); await loadMaestros(); toast('Guardado'); });
+    $('#add',c).onclick = async () => { if(!$('#nn',c).value.trim()) return; const { error } = await sb.from('categorias').insert({ nombre:$('#nn',c).value.trim(), tipo:$('#nt',c).value, resultado:$('#nr',c).checked, alicuota:$('#na',c).value==='EX'?null:Number($('#na',c).value), es_servicio:$('#ns',c).checked }); if(error) return fail(error); await loadMaestros(); vConfig(el); };
+  }
+  if (st.tab === 'clientes') {
+    c.innerHTML = `<div class="row" style="margin-bottom:10px"><button class="btn pri" id="nc">+ Cliente</button></div><div class="card tight scroll"><table><thead><tr><th>Nombre</th><th>Documento</th><th>Condición IVA</th><th>Contacto</th><th></th></tr></thead><tbody>${S.clientes.map(x=>`<tr><td>${esc(x.nombre)}</td><td>${DOC_TIPOS[x.doc_tipo]||''} ${esc(x.doc_nro!=='0'?x.doc_nro:'')}</td><td>${COND_IVA[x.condicion_iva]||''}</td><td>${esc(x.telefono||'')} ${esc(x.email||'')}</td><td><button class="btn sm" data-e="${x.id}">Editar</button></td></tr>`).join('')}</tbody></table></div>`;
+    $('#nc',c).onclick = () => clienteForm(() => vConfig(el)); $$('[data-e]',c).forEach(b=>b.onclick=()=>clienteForm(()=>vConfig(el), M.cli[b.dataset.e]));
+  }
+  if (st.tab === 'usuarios') {
+    const { data:us, error } = await sb.from('perfiles').select('*').order('creado'); if (error) throw error;
+    c.innerHTML = `<div class="card" style="margin-bottom:14px;font-size:14px">Para dar de alta un usuario: en Supabase → <b>Authentication → Users → Add user → Send invitation</b> (o crear con contraseña). Cuando aparezca acá, asignale el rol.</div>
+      <div class="card tight"><table><thead><tr><th>Email</th><th>Nombre</th><th>Rol</th><th></th></tr></thead><tbody>${us.map(p=>`<tr data-id="${p.user_id}"><td>${esc(p.email)}</td><td><input data-k="nombre" value="${esc(p.nombre||'')}"></td>
+      <td><select data-k="rol" ${p.user_id===S.user.id?'disabled':''}><option value="">Sin acceso</option>${Object.entries(ROL_TXT).map(([k,v])=>`<option value="${k}" ${p.rol===k?'selected':''}>${v}</option>`).join('')}</select></td><td><button class="btn sm" data-g>Guardar</button></td></tr>`).join('')}</tbody></table></div>
+      <p class="mut" style="font-size:13px">Mostrador: carga cobros y gastos (incluida B), facturas de proveedores y emite facturas; ve saldos de caja y últimos 7 días, sin resultados ni bancos. Estudio: solo lectura y exportación.</p>`;
+    $$('[data-g]',c).forEach(b=>b.onclick=async()=>{ const tr=b.closest('tr'); const row={ nombre:$('[data-k=nombre]',tr).value||null }; if(!$('[data-k=rol]',tr).disabled) row.rol=$('[data-k=rol]',tr).value||null;
+      const { error } = await sb.from('perfiles').update(row).eq('user_id', tr.dataset.id); if(error) return fail(error); toast('Guardado'); if (tr.dataset.id===S.user.id) S.perfil.nombre=row.nombre; });
+  }
+  if (st.tab === 'general') {
+    c.innerHTML = `<div class="card"><h2>Logo</h2><div class="row"><img src="${logo()}" style="width:90px;height:90px;border-radius:14px;object-fit:cover;border:1px solid var(--line)"><label class="btn">Subir logo (PNG/JPG)<input type="file" id="lg" accept="image/png,image/jpeg" hidden></label></div>
+      <p class="mut" style="font-size:13px">Se usa en la app y en las facturas PDF.</p></div>`;
+    $('#lg',c).onchange = e => { const f = e.target.files[0]; if (!f) return; const img = new Image(); img.onload = async () => { const s = Math.min(1, 400/Math.max(img.width,img.height)); const cv = document.createElement('canvas'); cv.width = img.width*s; cv.height = img.height*s; const cx = cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,cv.width,cv.height); cx.drawImage(img,0,0,cv.width,cv.height);
+      const data = cv.toDataURL('image/jpeg', .9); const { error } = await sb.from('config').upsert({ clave:'logo', valor:{ data } }); if (error) return fail(error); await loadMaestros(); renderShell(); location.hash = '#/config'; route(); toast('Logo actualizado'); }; img.src = URL.createObjectURL(f); };
+  }
+  if (st.tab === 'auditoria') {
+    const { data:a, error } = await sb.from('auditoria').select('*').order('momento',{ascending:false}).limit(200); if (error) throw error;
+    c.innerHTML = `<div class="card tight scroll"><table><thead><tr><th>Momento</th><th>Usuario</th><th>Acción</th><th>Tabla</th><th>Detalle</th></tr></thead><tbody>${a.map(x=>{ const r=x.despues||x.antes||{}; return `<tr><td>${new Date(x.momento).toLocaleString('es-AR')}</td><td>${esc(x.email||'sistema')}</td><td><span class="badge ${x.accion==='DELETE'?'err':x.accion==='UPDATE'?'warn':'ok'}">${x.accion}</span></td><td>${x.tabla} #${x.registro_id}</td><td class="mut" style="font-size:12.5px">${esc([r.fecha, r.tipo, r.monto?money(r.monto):r.total?money(r.total):'', r.descripcion||r.nombre||''].filter(Boolean).join(' · '))}</td></tr>`; }).join('')}</tbody></table></div>`;
+  }
+}
+
+/* ====================== INICIO ====================== */
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+boot();
+</script>
+</body>
+</html>
