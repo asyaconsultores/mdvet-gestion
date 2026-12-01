@@ -1387,7 +1387,7 @@ async function vResultados(el){
   const credito = r2(socCompras.filter(c=>LETRA[c.tipo_cbte]==='A').reduce((a,c)=>a+sg(c)*ivaDe(c),0));
   const movCat = nom => r2((movs||[]).filter(m=>m.unidad_id==='SOC' && m.tipo==='egreso' && M.cat[m.categoria_id]?.nombre===nom).reduce((a,m)=>a+Number(m.monto),0));
   const ivaLiq = movCat('IVA crédito fiscal (liquidaciones tarjeta/banco)'), retIva = movCat('Retenciones IVA sufridas');
-  const retGan = movCat('Retenciones Ganancias sufridas'), retIibb = r2(movCat('Retenciones IIBB sufridas (SIRTAC)') + movCat('Retenciones SIRCREB (IIBB)'));
+  const retGan = movCat('Retenciones Ganancias sufridas'), retIibb = r2(movCat('Retenciones IIBB sufridas (SIRTAC)') + movCat('Retenciones SIRCREB (IIBB)') + movCat('Percepciones IIBB sufridas (banco)'));
   const percIva = r2(socCompras.reduce((a,c)=>a+sg(c)*Number(c.perc_iva),0)), percIibb = r2(socCompras.reduce((a,c)=>a+sg(c)*Number(c.perc_iibb),0));
   const netoSoc = dev ? R.SOC.resultado : r2(R.SOC.resultado - debito + credito + percIva + percIibb);
   const retiros = U.reduce((a,u)=>a+Object.entries(R[u].noResultado).filter(([id])=>M.cat[id]?.nombre==='Retiro de socios').reduce((x,[,v])=>x+v,0),0);
@@ -1410,7 +1410,7 @@ async function vResultados(el){
     </tbody></table></div>
     <div class="grid g3" style="margin-bottom:14px">
       <div class="card"><h2>Sociedad · IVA del período</h2>
-        ${[['Débito fiscal (ventas)',debito],['Crédito fiscal (compras A)',credito],['Crédito fiscal (liquidaciones tarjeta/banco)',ivaLiq],['Percepciones IVA (compras)',percIva],['Retenciones IVA sufridas',retIva],['Retenciones Ganancias sufridas',retGan],['Percepciones IIBB (compras)',percIibb],['Retenciones IIBB (SIRTAC/SIRCREB)',retIibb]].map(([k,v])=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span class="mut">${k}</span><span class="num">${money(v)}</span></div>`).join('')}
+        ${[['Débito fiscal (ventas)',debito],['Crédito fiscal (compras A)',credito],['Crédito fiscal (liquidaciones tarjeta/banco)',ivaLiq],['Percepciones IVA (compras)',percIva],['Retenciones IVA sufridas',retIva],['Retenciones Ganancias sufridas',retGan],['Percepciones IIBB (compras)',percIibb],['Ret./perc. IIBB (SIRTAC, SIRCREB, banco)',retIibb]].map(([k,v])=>`<div class="row" style="justify-content:space-between;padding:3px 0"><span class="mut">${k}</span><span class="num">${money(v)}</span></div>`).join('')}
         <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Saldo técnico IVA</b><b class="num ${debito-credito-ivaLiq>0?'neg':'pos'}">${money(debito-credito-ivaLiq)}</b></div>
         <div class="row" style="justify-content:space-between;padding:3px 0"><span class="mut">Saldo de libre disponibilidad aprox. (técnico − retenciones/percepciones IVA)</span><span class="num">${money(debito-credito-ivaLiq-retIva-percIva)}</span></div>
         ${dev?'':`<div class="row" style="justify-content:space-between;margin-top:8px"><span class="mut">Resultado neto de IVA (estimado)</span><b class="num">${money(netoSoc)}</b></div>`}</div>
