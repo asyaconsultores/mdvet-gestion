@@ -113,6 +113,13 @@ main{container-type:inline-size}
 .grid>*{min-width:0}
 .fgrid{display:grid;gap:14px;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);align-items:start}
 .fgrid .resumen{position:sticky;top:16px}
+/* tarjetas de números: se reacomodan según el ancho disponible y nunca se desbordan */
+.kpi{min-width:0;overflow:hidden}
+.kpi .v{font-size:clamp(16px,1.6vw + 6px,20px);overflow-wrap:anywhere}
+.kpi .sub2{font-size:13px;margin-top:4px;white-space:normal}
+@container (max-width: 1150px){ .g4{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@container (max-width: 900px){ .g2.listas{grid-template-columns:minmax(0,1fr)} }
+@container (max-width: 560px){ .g4,.g3{grid-template-columns:minmax(0,1fr)} }
 @container (max-width: 1050px){
   .fgrid{grid-template-columns:minmax(0,1fr)}
   .fgrid .resumen{position:static}
@@ -1118,7 +1125,7 @@ async function vConciliacion(el){
       <label class="f">Saldo final según extracto<input id="sext" inputmode="decimal" style="text-align:right"></label></div>
       ${isAdmin()?`<div class="row" style="margin-top:12px"><label class="btn">Importar extracto (CSV/Excel)<input type="file" id="file" accept=".csv,.xlsx,.xls,.txt" hidden></label><button class="btn" id="masivo">⚡ Registrar impuestos y gastos</button><button class="btn" id="manual">+ Línea manual</button><button class="btn pri" id="auto">Conciliar automáticamente</button><span id="extra"></span></div>`:''}</div>
     <div class="grid g4" id="res" style="margin-bottom:14px"></div>
-    <div class="grid g2"><div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><h2 style="margin:0" class="grow">Extracto sin conciliar</h2></div><div id="le" class="scroll"></div></div>
+    <div class="grid g2 listas"><div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><h2 style="margin:0" class="grow">Extracto sin conciliar</h2></div><div id="le" class="scroll"></div></div>
       <div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><h2 style="margin:0" class="grow">Libros sin conciliar</h2></div><div id="ll" class="scroll"></div></div></div>
     ${isAdmin()?'<div class="row" style="justify-content:center;margin:12px 0"><button class="btn pri" id="link" disabled>Conciliar seleccionados</button></div>':''}
     <div class="card tight" style="margin-top:14px"><div style="padding:12px 14px;border-bottom:1px solid var(--line)"><h2 style="margin:0">Conciliados en el período</h2></div><div id="lc" class="scroll" style="max-height:40vh"></div></div>`;
@@ -1143,7 +1150,7 @@ async function vConciliacion(el){
     $('#res',el).innerHTML = `<div class="card kpi"><small>Saldo según libros al ${fdate(st.hasta)}</small><div class="v num">${money(saldoLibros)}</div></div>
       <div class="card kpi"><small>+ Extracto no registrado (${pe.length})</small><div class="v num">${money(sPE)}</div></div>
       <div class="card kpi"><small>− Registrado no en extracto (${pl.length})</small><div class="v num">${money(sPL)}</div></div>
-      <div class="card kpi" style="border-color:${sx===null?'var(--line)':Math.abs(calc-sx)<0.01?'var(--ok)':'var(--danger)'}"><small>Saldo conciliado ${sx!==null?'· diferencia':''}</small><div class="v num">${money(calc)}</div>${sx!==null?`<div class="num ${Math.abs(calc-sx)<0.01?'pos':'neg'}">${Math.abs(calc-sx)<0.01?'✓ Concilia':'Dif. '+money(calc-sx)}</div>`:'<div class="mut" style="font-size:12px">Cargá el saldo del extracto</div>'}</div>`;
+      <div class="card kpi" style="border-color:${sx===null?'var(--line)':Math.abs(calc-sx)<0.01?'var(--ok)':'var(--danger)'}"><small>Saldo conciliado ${sx!==null?'· diferencia':''}</small><div class="v num">${money(calc)}</div>${sx!==null?`<div class="num sub2 ${Math.abs(calc-sx)<0.01?'pos':'neg'}">${Math.abs(calc-sx)<0.01?'✓ Concilia':'Diferencia:<br>'+money(calc-sx)}</div>`:'<div class="mut" style="font-size:12px">Cargá el saldo del extracto</div>'}</div>`;
     const it = (id, f, t, d, v, sel, act='') => `<div class="it ${sel?'sel':''}" data-id="${id}" style="grid-template-columns:78px 1fr auto;cursor:pointer"><div class="d">${fdate(f)}</div><div><div class="t" style="font-weight:600">${esc(t)}</div><div class="d">${esc(d)}</div></div><div class="m num ${v<0?'neg':'pos'}">${money(v)}${act}</div></div>`;
     $('#le',el).innerHTML = `<div class="list">${pe.map(e=>it(e.id, e.fecha, e.descripcion||'', e.referencia||'', Number(e.monto), st.selE==e.id, isAdmin()?`<div><button class="btn sm" data-cm="${e.id}">Crear mov.</button> <button class="btn sm danger" data-de="${e.id}">×</button></div>`:'')).join('') || '<div class="empty">Nada pendiente</div>'}</div>`;
     $('#ll',el).innerHTML = `<div class="list">${pl.map(l=>it(l.id, l.fecha, l.tipo==='transferencia'?`Transferencia ${M.cta[l.cuenta_id]?.nombre} → ${M.cta[l.cuenta_destino_id]?.nombre}`:M.cat[l.categoria_id]?.nombre, l.descripcion||'', l.ef, st.selL==l.id)).join('') || '<div class="empty">Nada pendiente</div>'}</div>`;
