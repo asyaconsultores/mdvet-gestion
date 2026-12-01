@@ -1116,7 +1116,7 @@ async function vConciliacion(el){
       <label class="f">Cuenta<select id="cuenta">${ctas.map(c=>`<option value="${c.id}" ${c.id==st.cuenta?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></label>
       <label class="f">Desde<input type="date" id="desde" value="${st.desde}"></label><label class="f">Hasta<input type="date" id="hasta" value="${st.hasta}"></label>
       <label class="f">Saldo final según extracto<input id="sext" inputmode="decimal" style="text-align:right"></label></div>
-      ${isAdmin()?`<div class="row" style="margin-top:12px"><label class="btn">Importar extracto (CSV/Excel)<input type="file" id="file" accept=".csv,.xlsx,.xls,.txt" hidden></label><button class="btn" id="manual">+ Línea manual</button><button class="btn pri" id="auto">Conciliar automáticamente</button><span id="extra"></span></div>`:''}</div>
+      ${isAdmin()?`<div class="row" style="margin-top:12px"><label class="btn">Importar extracto (CSV/Excel)<input type="file" id="file" accept=".csv,.xlsx,.xls,.txt" hidden></label><button class="btn" id="masivo">⚡ Registrar impuestos y gastos</button><button class="btn" id="manual">+ Línea manual</button><button class="btn pri" id="auto">Conciliar automáticamente</button><span id="extra"></span></div>`:''}</div>
     <div class="grid g4" id="res" style="margin-bottom:14px"></div>
     <div class="grid g2"><div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><h2 style="margin:0" class="grow">Extracto sin conciliar</h2></div><div id="le" class="scroll"></div></div>
       <div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><h2 style="margin:0" class="grow">Libros sin conciliar</h2></div><div id="ll" class="scroll"></div></div></div>
@@ -1174,6 +1174,7 @@ async function vConciliacion(el){
       }
       toast(`${n} partidas conciliadas automáticamente`); load();
     };
+    $('#masivo',el).onclick = () => registrarImpuestosExtracto(ext.filter(e=>!e.movimiento_id), load);
     $('#manual',el).onclick = () => { const m = modal('Línea de extracto', `<div class="grid g2"><label class="f">Fecha<input type="date" id="f" value="${hoy()}"></label><label class="f">Importe (+ entra / − sale)<input id="i" inputmode="decimal"></label><label class="f" style="grid-column:1/-1">Descripción<input id="d"></label></div>`, { footer:'<button class="btn pri" id="g">Agregar</button>' });
       $('#g',m).onclick = async () => { const { error } = await sb.from('extractos').insert({ cuenta_id:st.cuenta, fecha:$('#f',m).value, monto:r2(parseNum($('#i',m).value)), descripcion:$('#d',m).value, lote:'manual' }); if (error) return fail(error); m.close(); load(); }; };
     $('#file',el).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importarExtracto(f, st.cuenta, r => {
@@ -1186,14 +1187,46 @@ async function vConciliacion(el){
   }
   await load();
 }
+// Reglas para reconocer líneas del extracto bancario. auto:true = se pueden registrar en forma masiva (impuestos y gastos)
+const REGLAS_EXTRACTO = [
+  { re:/SIRCREB/, cat:'Retenciones SIRCREB (IIBB)', auto:true },
+  { re:/PERC(EPCION)?\.?\s*I\.?I\.?B\.?B|PERC.*IIBB|IIBB.*PERC/, cat:'Percepciones IIBB sufridas (banco)', auto:true },
+  { re:/25\.?413|IMP(UESTO)?\.?\s*(S\/|SOBRE\s*)?(DEB|CRED)|DEB(ITOS)?\s*Y\s*CRED/, cat:'Impuesto débitos y créditos bancarios', auto:true },
+  { re:/DEBITO\s*FISCAL\s*IVA|IVA\s*(S\/|SOBRE)?\s*COM|IVA\s*21|^I\.?V\.?A\.?\s*$/, cat:'IVA crédito fiscal (liquidaciones tarjeta/banco)', auto:true },
+  { re:/RET(ENCION)?\.?\s*IVA|PERC(EPCION)?\.?\s*IVA|RG\s*2408/, cat:'Retenciones IVA sufridas', auto:true },
+  { re:/COMISI[OÓ]N|COM\.\s|MANTENIM|MANT\.?\s*CTA|CARGO\s*(POR\s*)?SERV|GASTOS?\s*BANC|SEGURO\s*CTA|CHEQUERA/, cat:'Comisiones posnet y bancarias', auto:true },
+  { re:/SELLOS/, cat:'Impuestos y tasas', auto:true },
+];
+function reglaExtracto(e){
+  const d = (e.descripcion||'').toUpperCase();
+  if (Number(e.monto) > 0) return null;
+  return REGLAS_EXTRACTO.find(r => r.re.test(d)) || null;
+}
 // Sugiere la categoría según el texto del extracto bancario
 function catExtracto(e){
-  const d = (e.descripcion||'').toUpperCase(), cat = n => S.categorias.find(c=>c.nombre===n)?.id;
+  const cat = n => S.categorias.find(c=>c.nombre===n)?.id;
   if (Number(e.monto) > 0) return cat('Otros ingresos');
-  if (/SIRCREB|REC\.? ?IIBB|RET\.? ?I\.?I\.?B\.?B|INGRESOS BRUTOS/.test(d)) return cat('Retenciones SIRCREB (IIBB)');
-  if (/25\.?413|DEB(ITO)?S? Y CRED|IMP(UESTO)?\.? ?(S\/)?(DEB|CRED)|LEY 25/.test(d)) return cat('Impuesto débitos y créditos bancarios');
-  if (/PERC(EPCION)?\.? ?IVA|RET(ENCION)?\.? ?IVA|IVA/.test(d)) return cat('Retenciones y percepciones sufridas');
-  return cat('Comisiones posnet y bancarias');
+  return cat(reglaExtracto(e)?.cat || 'Comisiones posnet y bancarias');
+}
+// Registro masivo: impuestos y gastos bancarios pendientes del extracto
+function registrarImpuestosExtracto(pendientes, onDone){
+  const cat = n => S.categorias.find(c=>c.nombre===n);
+  const items = pendientes.map(e => ({ e, r: reglaExtracto(e) })).filter(x => x.r?.auto && cat(x.r.cat));
+  const resto = pendientes.filter(e => !items.some(x=>x.e.id===e.id));
+  const grupos = {}; for (const x of items) (grupos[x.r.cat] ||= []).push(x.e);
+  const tot = items.reduce((a,x)=>a+Math.abs(Number(x.e.monto)),0);
+  const otrosDeb = resto.filter(e=>Number(e.monto)<0), otrosCred = resto.filter(e=>Number(e.monto)>0);
+  const m = modal('Registrar impuestos y gastos bancarios', items.length ? `<p style="margin:0">Se van a crear <b>${items.length} movimientos</b> por <b class="num">${money(tot)}</b>, uno por cada línea, con la fecha del extracto, y quedan conciliados.</p>
+    <table><thead><tr><th>Categoría</th><th class="r">Líneas</th><th class="r">Importe</th></tr></thead><tbody>
+    ${Object.entries(grupos).map(([k,v])=>`<tr><td>${esc(k)}${cat(k)?.resultado?'':' <span class="badge">no es resultado</span>'}<div class="mut" style="font-size:12px">${esc([...new Set(v.map(e=>e.descripcion))].join(' · ').slice(0,120))}</div></td><td class="r">${v.length}</td><td class="r num">${money(v.reduce((a,e)=>a+Math.abs(Number(e.monto)),0))}</td></tr>`).join('')}
+    <tr class="tot"><td>Total</td><td class="r">${items.length}</td><td class="r num">${money(tot)}</td></tr></tbody></table>
+    <p class="mut" style="font-size:12.5px;margin:0">Quedan para revisar a mano: ${otrosDeb.length} débitos (transferencias, pagos de ARCA, seguros, ajustes, etc.) y ${otrosCred.length} créditos (cobros por transferencia, acreditaciones de tarjeta). Esos se concilian contra lo registrado o con "Crear mov.".</p>`
+    : `<p style="margin:0">No hay líneas pendientes de impuestos o gastos bancarios en el período.</p>`,
+    { wide:true, footer: items.length ? `<button class="btn pri" id="ok">Registrar ${items.length} movimientos</button>` : '' });
+  if ($('#ok',m)) $('#ok',m).onclick = async () => { const b = $('#ok',m); b.disabled = true; b.textContent = 'Registrando…';
+    const { data, error } = await sb.rpc('registrar_lineas_extracto', { p_items: items.map(x=>({ extracto_id:x.e.id, categoria_id:cat(x.r.cat).id })) });
+    if (error) { b.disabled = false; b.textContent = 'Reintentar'; return fail(error); }
+    m.close(); toast(`${data} movimientos registrados y conciliados`); onDone?.(); };
 }
 function liquidacionPosnet(c, onDone){
   const f = (id,l,h='') => `<label class="f">${l}<input id="${id}" inputmode="decimal" style="text-align:right" placeholder="0,00">${h?`<small class="mut" style="font-weight:500">${h}</small>`:''}</label>`;
