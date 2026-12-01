@@ -1116,7 +1116,9 @@ async function vProveedores(el){
 /* ====================== CONCILIACIONES ====================== */
 async function vConciliacion(el){
   const ctas = S.cuentas.filter(c=>['banco','posnet','tarjeta'].includes(c.tipo));
-  const st = vConciliacion.st ||= { cuenta: ctas[0]?.id, desde: iniMes(), hasta: finMes(), selE:null, selL:null };
+  let guardado = null; try { guardado = JSON.parse(localStorage.getItem('conc_st') || 'null'); } catch {}
+  const st = vConciliacion.st ||= { cuenta: guardado?.cuenta && M.cta[guardado.cuenta] ? guardado.cuenta : ctas[0]?.id, desde: guardado?.desde || iniMes(), hasta: guardado?.hasta || finMes(), selE:null, selL:null, nuevo: !guardado };
+  try { localStorage.setItem('conc_st', JSON.stringify({ cuenta:st.cuenta, desde:st.desde, hasta:st.hasta })); } catch {}
   const ls = k => `conc_${st.cuenta}_${st.hasta}_${k}`;
   el.innerHTML = `<h1>Conciliaciones</h1><p class="sub">Banco, posnet y tarjeta de crédito: importá el extracto/resumen y conciliá contra lo registrado.</p>
     <div class="card" style="margin-bottom:14px"><div class="grid g4" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
@@ -1124,14 +1126,46 @@ async function vConciliacion(el){
       <label class="f">Desde<input type="date" id="desde" value="${st.desde}"></label><label class="f">Hasta<input type="date" id="hasta" value="${st.hasta}"></label>
       <label class="f">Saldo final según extracto<input id="sext" inputmode="decimal" style="text-align:right"></label></div>
       ${isAdmin()?`<div class="row" style="margin-top:12px"><label class="btn">Importar extracto (CSV/Excel)<input type="file" id="file" accept=".csv,.xlsx,.xls,.txt" hidden></label><button class="btn" id="masivo">⚡ Registrar impuestos y gastos</button><button class="btn" id="manual">+ Línea manual</button><button class="btn pri" id="auto">Conciliar automáticamente</button><span id="extra"></span></div>`:''}</div>
+    <div id="avisoPend"></div>
     <div class="grid g4" id="res" style="margin-bottom:14px"></div>
     <div class="grid g2 listas"><div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><h2 style="margin:0" class="grow">Extracto sin conciliar</h2></div><div id="le" class="scroll"></div></div>
       <div class="card tight"><div style="padding:12px 14px;border-bottom:1px solid var(--line)" class="row"><h2 style="margin:0" class="grow">Libros sin conciliar</h2></div><div id="ll" class="scroll"></div></div></div>
     ${isAdmin()?'<div class="row" style="justify-content:center;margin:12px 0"><button class="btn pri" id="link" disabled>Conciliar seleccionados</button></div>':''}
-    <div class="card tight" style="margin-top:14px"><div style="padding:12px 14px;border-bottom:1px solid var(--line)"><h2 style="margin:0">Conciliados en el período</h2></div><div id="lc" class="scroll" style="max-height:40vh"></div></div>`;
+    <div class="card tight" style="margin-top:14px"><div style="padding:12px 14px;border-bottom:1px solid var(--line)"><h2 style="margin:0">Conciliados en el período</h2></div><div id="lc" class="scroll" style="max-height:40vh"></div></div>
+    <div class="card tight" style="margin-top:14px"><div style="padding:12px 14px;border-bottom:1px solid var(--line)"><h2 style="margin:0">Extractos importados de esta cuenta</h2><div class="mut" style="font-size:12.5px">Al importar, las líneas quedan guardadas en ese momento. La conciliación se puede hacer después, cuando quieras.</div></div><div id="lotes" class="scroll" style="max-height:40vh"></div></div>`;
   const cta = () => M.cta[st.cuenta];
   let ext = [], libros = [], matchedIds = new Set(), saldoLibros = 0;
   $('#sext',el).value = localStorage.getItem(ls('sext')) || '';
+  const cargarLotes = async () => {
+    const [{ data:lotes }, { data:lin }, { count:nPend }, { data:pmin }, { data:pmax }] = await Promise.all([
+      sb.from('extracto_lotes').select('*').eq('cuenta_id', st.cuenta).order('hasta', { ascending:false }),
+      sb.from('extractos').select('lote,movimiento_id').eq('cuenta_id', st.cuenta),
+      sb.from('extractos').select('id', { count:'exact', head:true }).eq('cuenta_id', st.cuenta).is('movimiento_id', null),
+      sb.from('extractos').select('fecha').eq('cuenta_id', st.cuenta).is('movimiento_id', null).order('fecha').limit(1),
+      sb.from('extractos').select('fecha').eq('cuenta_id', st.cuenta).is('movimiento_id', null).order('fecha', { ascending:false }).limit(1)]);
+    const cnt = {}; for (const x of lin||[]) { const c = cnt[x.lote] ||= { t:0, c:0 }; c.t++; if (x.movimiento_id) c.c++; }
+    // saldo según extracto: el del último lote que cierra dentro del período (si no se escribió a mano)
+    if (!$('#sext',el).value) { const l = (lotes||[]).find(l => l.saldo_final != null && l.hasta >= st.desde && l.hasta <= st.hasta); if (l) { $('#sext',el).value = nf.format(l.saldo_final); draw?.(); } }
+    // pendientes fuera del período elegido
+    const d0 = pmin?.[0]?.fecha, d1 = pmax?.[0]?.fecha;
+    if (nPend && d0 && (d0 < st.desde || d1 > st.hasta)) {
+      if (st.nuevo) { st.nuevo = false; st.desde = iniMes(d0); st.hasta = finMes(d1); return vConciliacion(el); }
+      $('#avisoPend',el).innerHTML = `<div class="card row" style="margin-bottom:14px;border-color:var(--warn);background:#fffaf0"><span class="grow">📄 Hay <b>${nPend}</b> líneas de extracto sin conciliar entre el <b>${fdate(d0)}</b> y el <b>${fdate(d1)}</b>${d0 < st.desde || d1 > st.hasta ? ', fuera del período que estás viendo' : ''}.</span><button class="btn sm pri" id="irPend">Ver pendientes</button></div>`;
+      $('#irPend',el).onclick = () => { st.desde = iniMes(d0); st.hasta = finMes(d1); vConciliacion(el); };
+    } else $('#avisoPend',el).innerHTML = '';
+    $('#lotes',el).innerHTML = (lotes||[]).length ? `<table><thead><tr><th>Archivo</th><th>Período</th><th>Importado</th><th class="r">Líneas</th><th>Conciliación</th><th class="r">Saldo final</th><th></th></tr></thead><tbody>${lotes.map(l=>{ const c = cnt[l.id] || { t:0, c:0 }, pct = c.t ? Math.round(c.c/c.t*100) : 0;
+        return `<tr><td style="max-width:260px;overflow-wrap:anywhere">${esc(l.archivo||l.id)}</td><td style="white-space:nowrap">${fdate(l.desde)} – ${fdate(l.hasta)}</td><td style="white-space:nowrap">${new Date(l.creado).toLocaleString('es-AR',{dateStyle:'short',timeStyle:'short'})}<div class="mut" style="font-size:12px">${esc(l.email||'')}</div></td>
+        <td class="r">${c.t}</td><td style="min-width:140px"><div class="bar"><i style="width:${pct}%;background:${pct===100?'var(--ok)':'var(--pri)'}"></i></div><small class="mut">${c.c} de ${c.t} conciliadas${pct===100?' ✓':''}</small></td>
+        <td class="r num">${l.saldo_final!=null?money(l.saldo_final):'–'}</td>
+        <td style="white-space:nowrap"><button class="btn sm" data-ver="${esc(l.id)}">Ver</button>${isAdmin() && c.t > c.c ? ` <button class="btn sm danger" data-bl="${esc(l.id)}" title="Elimina las líneas no conciliadas de este archivo">Eliminar</button>`:''}</td></tr>`; }).join('')}</tbody></table>`
+      : '<div class="empty">Todavía no se importaron extractos para esta cuenta.</div>';
+    $$('[data-ver]',el).forEach(b=>b.onclick=()=>{ const l = lotes.find(x=>x.id===b.dataset.ver); st.desde = iniMes(l.desde); st.hasta = finMes(l.hasta); vConciliacion(el); });
+    $$('[data-bl]',el).forEach(b=>b.onclick=async()=>{ const l = lotes.find(x=>x.id===b.dataset.bl); const c = cnt[l.id];
+      if (!await confirmar(`¿Eliminar las ${c.t-c.c} líneas no conciliadas del extracto "${esc(l.archivo)}"? Las ya conciliadas se conservan.`)) return;
+      const { error } = await sb.from('extractos').delete().eq('lote', l.id).is('movimiento_id', null); if (error) return fail(error);
+      if (!c.c) await sb.from('extracto_lotes').delete().eq('id', l.id);
+      toast('Líneas eliminadas'); vConciliacion(el); });
+  };
   const load = async () => {
     const [e1, e2, e3, e4] = await Promise.all([
       sb.from('extractos').select('*').eq('cuenta_id', st.cuenta).gte('fecha', st.desde).lte('fecha', st.hasta).order('fecha'),
@@ -1140,7 +1174,7 @@ async function vConciliacion(el){
       sb.rpc('saldos_cuentas', { p_hasta: st.hasta })]);
     for (const r of [e1,e2,e3,e4]) if (r.error) return fail(r.error);
     ext = e1.data; libros = e2.data.map(m => ({ ...m, ef: efecto(m, st.cuenta) })); matchedIds = new Set(e3.data.map(x=>x.movimiento_id));
-    saldoLibros = Number(e4.data.find(x=>x.cuenta_id==st.cuenta)?.saldo || 0); draw();
+    saldoLibros = Number(e4.data.find(x=>x.cuenta_id==st.cuenta)?.saldo || 0); draw(); cargarLotes();
   };
   const draw = () => {
     const pe = ext.filter(e=>!e.movimiento_id), pl = libros.filter(l=>!matchedIds.has(l.id) && l.fecha>=st.desde), conc = ext.filter(e=>e.movimiento_id);
@@ -1167,7 +1201,7 @@ async function vConciliacion(el){
           async mv => { if (mv?.id) await sb.from('extractos').update({ movimiento_id:mv.id }).eq('id', e.id); load(); }); });
     }
   };
-  $('#cuenta',el).onchange = e => { st.cuenta = Number(e.target.value); st.selE = st.selL = null; vConciliacion(el); };
+  $('#cuenta',el).onchange = e => { st.cuenta = Number(e.target.value); st.selE = st.selL = null; st.nuevo = true; vConciliacion(el); };
   ['desde','hasta'].forEach(k => $('#'+k,el).onchange = e => { st[k] = e.target.value; vConciliacion(el); });
   $('#sext',el).oninput = e => { localStorage.setItem(ls('sext'), e.target.value); draw(); };
   if (isAdmin()) {
@@ -1309,14 +1343,15 @@ async function importarExtracto(file, cuentaId, onDone){
     const fechas = p.map(x=>x.fecha).sort(); const { data:ex } = await sb.from('extractos').select('id,fecha,monto,descripcion,referencia').eq('cuenta_id',cuentaId).gte('fecha',fechas[0]).lte('fecha',fechas.at(-1)).order('id');
     const key = x => `${x.fecha}|${r2(x.monto)}|${(x.descripcion||'').slice(0,40)}`;
     const pool = {}; for (const e of ex||[]) (pool[key(e)] ||= []).push(e);
-    const nuevos = [], completar = [];
-    for (const x of p) { const e = pool[key(x)]?.shift(); if (!e) nuevos.push({ ...x, cuenta_id:cuentaId, lote:`${file.name} ${new Date().toISOString().slice(0,16)}` }); else if (x.referencia && !e.referencia) completar.push({ id:e.id, referencia:x.referencia }); }
+    const nuevos = [], completar = [], loteId = `${file.name} ${new Date().toISOString().slice(0,19)}`;
+    for (const x of p) { const e = pool[key(x)]?.shift(); if (!e) nuevos.push({ ...x, cuenta_id:cuentaId, lote:loteId }); else if (x.referencia && !e.referencia) completar.push({ id:e.id, referencia:x.referencia }); }
     $('#g',m).disabled = true; $('#g',m).textContent = 'Importando…';
     if (nuevos.length) { const { error } = await sb.from('extractos').insert(nuevos); if (error) { $('#g',m).disabled = false; $('#g',m).textContent = 'Importar'; return fail(error); } }
     for (let i=0; i<completar.length; i+=25) await Promise.all(completar.slice(i,i+25).map(c=>sb.from('extractos').update({ referencia:c.referencia }).eq('id', c.id)));
     // saldo final según la columna SALDO (si existe) y rango de fechas del extracto
     const h = Number($('#h',m).value)-1, cs = (rows[h]||[]).findIndex(v=>/^saldo/i.test(String(v).trim()));
     let saldoFinal = null; if (cs >= 0) for (const r of rows.slice(h+1)) { if (typeof r[cs] === 'number' || (String(r[cs]).trim() && parseFecha(r[$('#cf',m).value]))) { const n = parseNum(r[cs]); if (n || r[cs] === 0) saldoFinal = n; } }
+    if (nuevos.length) { const { error:el2 } = await sb.from('extracto_lotes').insert({ id:loteId, cuenta_id:cuentaId, archivo:file.name, desde:fechas[0], hasta:fechas.at(-1), lineas:nuevos.length, saldo_final:saldoFinal, email:S.user.email }); if (el2) console.warn(el2); }
     m.close(); toast(`${nuevos.length} líneas importadas${p.length-nuevos.length?` · ${p.length-nuevos.length} ya estaban${completar.length?` (se completó el detalle de ${completar.length})`:''}`:''}`);
     onDone?.({ desde:fechas[0], hasta:fechas.at(-1), saldoFinal }); };
 }
