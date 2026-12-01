@@ -1154,7 +1154,7 @@ async function vConciliacion(el){
     const it = (id, f, t, d, v, sel, act='') => `<div class="it ${sel?'sel':''}" data-id="${id}" style="grid-template-columns:78px 1fr auto;cursor:pointer"><div class="d">${fdate(f)}</div><div><div class="t" style="font-weight:600">${esc(t)}</div><div class="d">${esc(d)}</div></div><div class="m num ${v<0?'neg':'pos'}">${money(v)}${act}</div></div>`;
     $('#le',el).innerHTML = `<div class="list">${pe.map(e=>it(e.id, e.fecha, e.descripcion||'', e.referencia||'', Number(e.monto), st.selE==e.id, isAdmin()?`<div><button class="btn sm" data-cm="${e.id}">Crear mov.</button> <button class="btn sm danger" data-de="${e.id}">×</button></div>`:'')).join('') || '<div class="empty">Nada pendiente</div>'}</div>`;
     $('#ll',el).innerHTML = `<div class="list">${pl.map(l=>it(l.id, l.fecha, l.tipo==='transferencia'?`Transferencia ${M.cta[l.cuenta_id]?.nombre} → ${M.cta[l.cuenta_destino_id]?.nombre}`:M.cat[l.categoria_id]?.nombre, l.descripcion||'', l.ef, st.selL==l.id)).join('') || '<div class="empty">Nada pendiente</div>'}</div>`;
-    $('#lc',el).innerHTML = conc.length ? `<table><tbody>${conc.map(e=>{ const l=libros.find(x=>x.id==e.movimiento_id); return `<tr><td>${fdate(e.fecha)}</td><td>${esc(e.descripcion||'')}</td><td class="mut">↔ ${l?fdate(l.fecha)+' '+esc(l.descripcion||M.cat[l.categoria_id]?.nombre||'Transferencia'):'#'+e.movimiento_id}</td><td class="r num">${money(e.monto)}</td><td>${isAdmin()?`<button class="btn sm" data-un="${e.id}">Desvincular</button>`:''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Sin partidas conciliadas.</div>';
+    $('#lc',el).innerHTML = conc.length ? `<table><tbody>${conc.map(e=>{ const l=libros.find(x=>x.id==e.movimiento_id); return `<tr><td>${fdate(e.fecha)}</td><td>${esc(e.descripcion||'')}${e.referencia?`<div class="mut" style="font-size:12px">${esc(e.referencia)}</div>`:''}</td><td class="mut">↔ ${l?fdate(l.fecha)+' '+esc(l.descripcion||M.cat[l.categoria_id]?.nombre||'Transferencia'):'#'+e.movimiento_id}</td><td class="r num">${money(e.monto)}</td><td>${isAdmin()?`<button class="btn sm" data-un="${e.id}">Desvincular</button>`:''}</td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Sin partidas conciliadas.</div>';
     if (isAdmin()) {
       $$('#le .it',el).forEach(d=>d.onclick=e=>{ if(e.target.closest('button'))return; st.selE = st.selE==d.dataset.id?null:d.dataset.id; draw(); });
       $$('#ll .it',el).forEach(d=>d.onclick=()=>{ st.selL = st.selL==d.dataset.id?null:d.dataset.id; draw(); });
@@ -1162,7 +1162,7 @@ async function vConciliacion(el){
       $$('[data-un]',el).forEach(b=>b.onclick=async()=>{ await sb.from('extractos').update({movimiento_id:null}).eq('id',b.dataset.un); load(); });
       $$('[data-de]',el).forEach(b=>b.onclick=async()=>{ if(!await confirmar('¿Eliminar esta línea del extracto?'))return; await sb.from('extractos').delete().eq('id',b.dataset.de); load(); });
       $$('[data-cm]',el).forEach(b=>b.onclick=()=>{ const e = ext.find(x=>x.id==b.dataset.cm);
-        movForm({ tipo: Number(e.monto)>0?'ingreso':'egreso', fecha:e.fecha, unidad_id:cta().unidad_id, cuenta_id:cta().id, monto:Math.abs(Number(e.monto)), descripcion:e.descripcion,
+        movForm({ tipo: Number(e.monto)>0?'ingreso':'egreso', fecha:e.fecha, unidad_id:cta().unidad_id, cuenta_id:cta().id, monto:Math.abs(Number(e.monto)), descripcion:[e.descripcion, e.referencia].filter(Boolean).join(' · '),
           categoria_id: catExtracto(e) },
           async mv => { if (mv?.id) await sb.from('extractos').update({ movimiento_id:mv.id }).eq('id', e.id); load(); }); });
     }
@@ -1269,12 +1269,18 @@ async function importarExtracto(file, cuentaId, onDone){
   const hdrGuess = Math.max(0, rows.findIndex(r => r.some(v => /fecha/i.test(String(v)))));
   const colOpts = (sel) => `<option value="">—</option>` + Array.from({length:maxC},(_,i)=>`<option value="${i}" ${sel===i?'selected':''}>Col ${i+1}: ${esc(String(rows[hdrGuess]?.[i]??'').slice(0,24))}</option>`).join('');
   const find = re => (rows[hdrGuess]||[]).findIndex(v=>re.test(String(v)));
-  const g = { f:find(/fecha/i), d:find(/concepto|descrip|detalle|movimiento/i), i:find(/importe|monto/i), deb:find(/d[eé]bito|egreso|debe/i), cre:find(/cr[eé]dito|ingreso|haber/i) };
+  const g = { f:find(/fecha/i), d:find(/concepto|descrip|detalle|movimiento/i), i:find(/importe|monto/i), deb:find(/d[eé]bito|egreso|debe/i), cre:find(/cr[eé]dito|ingreso|haber/i), s:find(/^\s*saldo/i) };
+  // columnas de detalle adicional (p. ej. "DESCRIPCIÓN DE MOVIMIENTO" y la columna siguiente): las que tienen texto y no están usadas
+  const usadas = new Set([g.f,g.d,g.i,g.deb,g.cre,g.s].filter(x=>x>=0));
+  const conTexto = i => rows.slice(hdrGuess+1, hdrGuess+80).some(r => typeof r[i] === 'string' && r[i].trim() && !/^[\d.,\-\s$]+$/.test(r[i]));
+  const extra = Array.from({length:maxC},(_,i)=>i).filter(i=>!usadas.has(i) && conTexto(i));
+  g.x1 = extra[0] ?? -1; g.x2 = extra[1] ?? -1;
   const m = modal('Importar extracto', `<p class="sub" style="margin:0">Archivo: <b>${esc(file.name)}</b> · ${rows.length} filas. Indicá qué columna es cada dato.</p>
     <div class="grid g3"><label class="f">Fila de encabezados<input type="number" id="h" value="${hdrGuess+1}" min="1"></label>
     <label class="f">Fecha<select id="cf">${colOpts(g.f)}</select></label><label class="f">Descripción<select id="cd">${colOpts(g.d)}</select></label>
     <label class="f">Importe (una sola columna con signo)<select id="ci">${colOpts(g.i>=0&&g.deb<0?g.i:-1)}</select></label>
-    <label class="f">… o Débitos<select id="cdb">${colOpts(g.deb)}</select></label><label class="f">… y Créditos<select id="ccr">${colOpts(g.cre)}</select></label></div>
+    <label class="f">… o Débitos<select id="cdb">${colOpts(g.deb)}</select></label><label class="f">… y Créditos<select id="ccr">${colOpts(g.cre)}</select></label>
+    <label class="f">Detalle (opcional)<select id="cx1">${colOpts(g.x1)}</select></label><label class="f">Detalle 2 (opcional)<select id="cx2">${colOpts(g.x2)}</select></label></div>
     <label class="row" style="gap:8px"><input type="checkbox" id="inv" ${M.cta[cuentaId]?.tipo==='tarjeta'?'checked':''}> Invertir signo (resumen de tarjeta: los consumos son salidas)</label>
     <div class="scroll" style="max-height:260px"><table id="prev"></table></div>`, { wide:true, footer:'<button class="btn pri" id="g">Importar</button>' });
   const serial = n => { const d = new Date(Date.UTC(1899,11,30) + Math.floor(n)*864e5); return d.toISOString().slice(0,10); };
@@ -1288,25 +1294,30 @@ async function importarExtracto(file, cuentaId, onDone){
     return null; };
   const parse = () => { const h = Number($('#h',m).value)-1, cf=$('#cf',m).value, cd=$('#cd',m).value, ci=$('#ci',m).value, cdb=$('#cdb',m).value, ccr=$('#ccr',m).value, inv=$('#inv',m).checked?-1:1;
     return rows.slice(h+1).map(r => { const fecha = cf!==''?parseFecha(r[cf]):null; let monto = ci!=='' ? parseNum(r[ci]) : (parseNum(r[ccr]) - Math.abs(parseNum(r[cdb])));
-      return { fecha, descripcion: cd!==''?String(r[cd]).trim():'', monto: r2(monto*inv) }; }).filter(x=>x.fecha && x.monto); };
-  const diag = () => { const h = Number($('#h',m).value)-1, cols = ['cf','cd','ci','cdb','ccr'].map(k=>[k,$('#'+k,m).value]).filter(([,v])=>v!=='');
+      const ref = [$('#cx1',m).value, $('#cx2',m).value].filter(c=>c!=='').map(c=>String(r[c] ?? '').trim()).filter(Boolean).join(' · ');
+      return { fecha, descripcion: cd!==''?String(r[cd]).trim():'', referencia: ref || null, monto: r2(monto*inv) }; }).filter(x=>x.fecha && x.monto); };
+  const diag = () => { const h = Number($('#h',m).value)-1, cols = ['cf','cd','ci','cdb','ccr','cx1','cx2'].map(k=>[k,$('#'+k,m).value]).filter(([,v])=>v!=='');
     const tipo = v => v instanceof Date ? 'fecha' : typeof v === 'number' ? 'número' : v === '' ? 'vacío' : 'texto';
-    const nom = { cf:'Fecha', cd:'Descripción', ci:'Importe', cdb:'Débito', ccr:'Crédito' };
+    const nom = { cf:'Fecha', cd:'Descripción', ci:'Importe', cdb:'Débito', ccr:'Crédito', cx1:'Detalle', cx2:'Detalle 2' };
     return `<div class="card" style="border-color:var(--warn);margin-top:8px"><b style="color:var(--warn)">No se reconoció ninguna fila.</b> Esto es lo que se lee en las primeras filas después del encabezado (fila ${h+1}):
       <table style="margin-top:6px"><thead><tr><th>Fila</th>${cols.map(([k])=>`<th>${nom[k]}</th>`).join('')}</tr></thead><tbody>${rows.slice(h+1, h+6).map((r,i)=>`<tr><td>${h+2+i}</td>${cols.map(([,c])=>`<td>${esc(String(r[c] instanceof Date ? r[c].toISOString().slice(0,10) : r[c]).slice(0,30))} <span class="mut">(${tipo(r[c])})</span></td>`).join('')}</tr>`).join('')}</tbody></table>
       <div class="mut" style="font-size:12.5px;margin-top:6px">Revisá que "Fila de encabezados" sea la fila donde dice FECHA / CONCEPTO / DÉBITO / CRÉDITO, y que cada columna esté bien elegida. Si sigue sin funcionar, mandá una captura de este recuadro.</div></div>`; };
-  const prev = () => { let p; try { p = parse(); } catch(e) { console.error(e); $('#prev',m).innerHTML = `<tbody><tr><td class="neg">Error leyendo el archivo: ${esc(e.message)}</td></tr></tbody>`; return; } if (!p.length) { $('#prev',m).innerHTML = `<tbody><tr><td>${diag()}</td></tr></tbody>`; return; } $('#prev',m).innerHTML = `<thead><tr><th>Fecha</th><th>Descripción</th><th class="r">Importe</th></tr></thead><tbody>${p.slice(0,30).map(x=>`<tr><td>${fdate(x.fecha)}</td><td>${esc(x.descripcion)}</td><td class="r num ${x.monto<0?'neg':'pos'}">${money(x.monto)}</td></tr>`).join('')}${p.length>30?`<tr><td colspan="3" class="mut">… y ${p.length-30} más (total ${p.length})</td></tr>`:''}</tbody>`; };
+  const prev = () => { let p; try { p = parse(); } catch(e) { console.error(e); $('#prev',m).innerHTML = `<tbody><tr><td class="neg">Error leyendo el archivo: ${esc(e.message)}</td></tr></tbody>`; return; } if (!p.length) { $('#prev',m).innerHTML = `<tbody><tr><td>${diag()}</td></tr></tbody>`; return; } $('#prev',m).innerHTML = `<thead><tr><th>Fecha</th><th>Descripción</th><th class="r">Importe</th></tr></thead><tbody>${p.slice(0,30).map(x=>`<tr><td>${fdate(x.fecha)}</td><td>${esc(x.descripcion)}${x.referencia?`<div class="mut" style="font-size:12px">${esc(x.referencia)}</div>`:''}</td><td class="r num ${x.monto<0?'neg':'pos'}">${money(x.monto)}</td></tr>`).join('')}${p.length>30?`<tr><td colspan="3" class="mut">… y ${p.length-30} más (total ${p.length})</td></tr>`:''}</tbody>`; };
   $$('select,input',m).forEach(x=>{ x.onchange=prev; x.oninput=prev; }); prev();
   $('#g',m).onclick = async () => { let p; try { p = parse(); } catch(e) { console.error(e); return toast('Error leyendo el archivo: ' + e.message, true); }
     if (!p.length) { prev(); return toast('No se reconocieron filas: mirá el recuadro de diagnóstico', true); }
-    const fechas = p.map(x=>x.fecha).sort(); const { data:ex } = await sb.from('extractos').select('fecha,monto,descripcion').eq('cuenta_id',cuentaId).gte('fecha',fechas[0]).lte('fecha',fechas.at(-1));
-    const key = x => `${x.fecha}|${r2(x.monto)}|${(x.descripcion||'').slice(0,40)}`; const exist = new Set((ex||[]).map(key));
-    const nuevos = p.filter(x=>!exist.has(key(x))).map(x=>({ ...x, cuenta_id:cuentaId, lote:`${file.name} ${new Date().toISOString().slice(0,16)}` }));
-    if (nuevos.length) { const { error } = await sb.from('extractos').insert(nuevos); if (error) return fail(error); }
+    const fechas = p.map(x=>x.fecha).sort(); const { data:ex } = await sb.from('extractos').select('id,fecha,monto,descripcion,referencia').eq('cuenta_id',cuentaId).gte('fecha',fechas[0]).lte('fecha',fechas.at(-1)).order('id');
+    const key = x => `${x.fecha}|${r2(x.monto)}|${(x.descripcion||'').slice(0,40)}`;
+    const pool = {}; for (const e of ex||[]) (pool[key(e)] ||= []).push(e);
+    const nuevos = [], completar = [];
+    for (const x of p) { const e = pool[key(x)]?.shift(); if (!e) nuevos.push({ ...x, cuenta_id:cuentaId, lote:`${file.name} ${new Date().toISOString().slice(0,16)}` }); else if (x.referencia && !e.referencia) completar.push({ id:e.id, referencia:x.referencia }); }
+    $('#g',m).disabled = true; $('#g',m).textContent = 'Importando…';
+    if (nuevos.length) { const { error } = await sb.from('extractos').insert(nuevos); if (error) { $('#g',m).disabled = false; $('#g',m).textContent = 'Importar'; return fail(error); } }
+    for (let i=0; i<completar.length; i+=25) await Promise.all(completar.slice(i,i+25).map(c=>sb.from('extractos').update({ referencia:c.referencia }).eq('id', c.id)));
     // saldo final según la columna SALDO (si existe) y rango de fechas del extracto
     const h = Number($('#h',m).value)-1, cs = (rows[h]||[]).findIndex(v=>/^saldo/i.test(String(v).trim()));
     let saldoFinal = null; if (cs >= 0) for (const r of rows.slice(h+1)) { if (typeof r[cs] === 'number' || (String(r[cs]).trim() && parseFecha(r[$('#cf',m).value]))) { const n = parseNum(r[cs]); if (n || r[cs] === 0) saldoFinal = n; } }
-    m.close(); toast(`${nuevos.length} líneas importadas${p.length-nuevos.length?` (${p.length-nuevos.length} duplicadas omitidas)`:''}`);
+    m.close(); toast(`${nuevos.length} líneas importadas${p.length-nuevos.length?` · ${p.length-nuevos.length} ya estaban${completar.length?` (se completó el detalle de ${completar.length})`:''}`:''}`);
     onDone?.({ desde:fechas[0], hasta:fechas.at(-1), saldoFinal }); };
 }
 
